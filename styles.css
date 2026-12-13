@@ -380,7 +380,7 @@ html[data-genre=romance] .mist{display:none}
 .candlelight{position:absolute;inset:0;background:radial-gradient(ellipse 50% 40% at 15% 100%,rgba(255,150,60,.22),transparent 70%),radial-gradient(ellipse 45% 35% at 90% 95%,rgba(255,150,60,.16),transparent 70%);animation:candle 3s ease-in-out infinite alternate}
 @keyframes candle{0%{opacity:.7}30%{opacity:1}55%{opacity:.8}80%{opacity:.95}100%{opacity:.75}}
 
-.blinds{position:absolute;inset:-20%;background:repeating-linear-gradient(-28deg,rgba(255,240,210,0) 0 44px,rgba(255,240,210,.06) 44px 70px);animation:blinds 20s ease-in-out infinite alternate}
+.blinds{position:absolute;inset:-20%;background:repeating-linear-gradient(-28deg,rgba(255,240,210,0) 0 44px,rgba(255,240,210,.03) 44px 70px);animation:blinds 20s ease-in-out infinite alternate}
 @keyframes blinds{to{transform:translate(40px,20px)}}
 .rain{position:absolute;top:-100px;width:1px;background:linear-gradient(180deg,transparent,rgba(220,230,255,.9));transform:rotate(12deg);animation:rain linear infinite}
 .rain.soft{background:linear-gradient(180deg,transparent,rgba(200,220,230,.7))}
@@ -422,3 +422,4 @@ html[data-genre=romance] .mist{display:none}
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 html.calm #scene .dragon,html.calm #scene .firefly,html.calm #scene .rain,html.calm #scene .petal,html.calm #scene .bokeh,html.calm #scene .mote,html.calm #scene .apparition,html.calm #scene .lightning,html.calm #scene .spot,html.calm #celebrate{display:none}
 html.calm #scene .photo{transform:none}
+html[data-genre=fantasy] #scene .photo{background-position:center 22%}
