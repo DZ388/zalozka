@@ -22,12 +22,12 @@ const MONTHS = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep"
 const SHELVES = { reading: "Čítam", want: "Chcem si prečítať", read: "Prečítané" };
 const RATING_WORDS = ["", "Nič moc", "Dalo sa", "Dobrá", "Veľmi dobrá", "Srdcovka!"];
 const GENRES = {
-  neutral: { name: "Neutrálna", sub: "Čistý papier a atrament" },
-  fantasy: { name: "Fantasy", sub: "Draci, hrad, víly a jednorožce" },
-  romance: { name: "Romantika", sub: "Ruže a jemná ružová" },
-  darkromance: { name: "Dark romance", sub: "Čierne ruže, tŕne a sviečky" },
-  detective: { name: "Detektívka", sub: "Lupa, nástenka dôkazov a stopy" },
-  horror: { name: "Horor", sub: "Duchovia, hmla a miesto činu" },
+  neutral: { name: "Neutrálna", sub: "Pokojná knižnica" },
+  fantasy: { name: "Fantasy", sub: "Hrad v hmle, draci a svetlušky" },
+  romance: { name: "Romantika", sub: "Ruže, rosa a padajúce lupene" },
+  darkromance: { name: "Dark romance", sub: "Tmavá ruža a svetlo sviečok" },
+  detective: { name: "Detektívka", sub: "Nočná ulica, dážď a noir" },
+  horror: { name: "Horor", sub: "Dom v hmle, zjavenia a búrka" },
 };
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -750,7 +750,7 @@ function openSettings() {
       ${themeCards(s.genre)}
       ${s.genre === "neutral" ? `<label style="margin-top:14px">Svetlý alebo tmavý režim<select id="modeSel">
         <option value="auto" ${s.mode === "auto" ? "selected" : ""}>Podľa zariadenia</option><option value="light" ${s.mode === "light" ? "selected" : ""}>Svetlý</option><option value="dark" ${s.mode === "dark" ? "selected" : ""}>Tmavý</option></select></label>` : ""}
-      <label class="switch" style="margin-top:12px"><span>Animácie (draky, ruže, netopiere…)<br><small class="muted" style="font-weight:400">Ak ťa pohyb ruší, vypni ich. Rešpektujem aj nastavenie zariadenia „obmedziť pohyb“.</small></span><input type="checkbox" id="animSw" ${s.calm ? "" : "checked"}></label>
+      <label class="switch" style="margin-top:12px"><span>Animácie (hmla, dážď, svetlušky, lupene…)<br><small class="muted" style="font-weight:400">Ak ťa pohyb ruší, vypni ich. Rešpektujem aj nastavenie zariadenia „obmedziť pohyb“.</small></span><input type="checkbox" id="animSw" ${s.calm ? "" : "checked"}></label>
       <div class="grid2 block">
         <label>Meno<input id="nmIn" value="${esc(s.name)}" autocomplete="given-name"></label>
         <label>Ročný cieľ (počet kníh)<input id="goalIn" type="number" min="1" max="500" inputmode="numeric" value="${s.goal}"></label>
@@ -766,6 +766,7 @@ function openSettings() {
         <div class="row"><button class="btn ghost" id="expBtn">Stiahnuť zálohu</button><button class="btn ghost" id="copyBtn">Kopírovať ako text</button>
         <label class="btn ghost">Obnoviť zo zálohy<input type="file" accept="application/json,.json" id="impIn" class="sr"></label></div>
       </div>
+      <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>, Unsplash (licencia Unsplash).</p>
     </div>`;
   $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; save(); applyTheme(); openSettings(); render(); }));
   const ms = $("#modeSel", d); if (ms) ms.onchange = () => { s.mode = ms.value; save(); applyTheme(); };

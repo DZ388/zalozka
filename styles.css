@@ -11,7 +11,7 @@
 /* Neutral – warm paper, ink blue, tomato bookmark. Follows system dark mode. */
 html[data-genre=neutral]{
   --bg:#f6f3ee; --bg-grad:linear-gradient(180deg,#f6f3ee,#efe9df);
-  --surface:#ffffff; --surface-2:#f1ece4; --ink:#1d2433; --muted:#5d6577;
+  --surface:rgba(255,255,255,.86); --surface-2:rgba(241,236,228,.9); --ink:#1d2433; --muted:#5d6577;
   --accent:#e8483b; --accent-ink:#fff; --brand:#263b5e; --line:#e2dbcf;
   --star:#f2a516; --shadow:0 1px 2px rgba(29,36,51,.06),0 8px 24px rgba(29,36,51,.08);
 }
@@ -48,13 +48,14 @@ html[data-genre=romance]{
   --accent:#d6336c; --accent-ink:#fff; --brand:#b0244f; --line:#f6cdd8;
   --star:#e8a33a; --radius:20px; --shadow:0 2px 6px rgba(214,51,108,.08),0 14px 34px rgba(214,51,108,.12);
 }
-/* Detective – case file sepia, noir ink, evidence red */
+/* Detective – noir night, brass, evidence red */
 html[data-genre=detective]{
+  color-scheme:dark;
   --font-head:"Special Elite","Courier New",monospace;
-  --bg:#e9dfc8; --bg-grad:repeating-linear-gradient(0deg,rgba(80,60,30,.035) 0 1px,transparent 1px 3px),radial-gradient(1000px 600px at 50% 0%,#f3ead6 0%,#e2d5b8 70%);
-  --surface:#f7f0df; --surface-2:#eadfc4; --ink:#2a2118; --muted:#6b5a44;
-  --accent:#a8261d; --accent-ink:#fff; --brand:#2a2118; --line:#cdbb95;
-  --star:#a8261d; --radius:6px; --shadow:2px 3px 0 rgba(42,33,24,.18),0 10px 24px rgba(42,33,24,.12);
+  --bg:#0e0e0d; --bg-grad:linear-gradient(180deg,#0e0e0d,#151412);
+  --surface:rgba(22,21,19,.78); --surface-2:rgba(48,45,40,.7); --ink:#efe9dd; --muted:#b5ab99;
+  --accent:#d9a441; --accent-ink:#1a1206; --brand:#efe9dd; --line:rgba(239,233,221,.16);
+  --star:#d9a441; --radius:8px; --shadow:0 14px 40px rgba(0,0,0,.55);
 }
 /* Horror – black, bone, blood */
 html[data-genre=horror]{
@@ -223,7 +224,7 @@ dialog[open]{animation:pop .22s ease}
 html[data-genre=fantasy] dialog.sheet{--surface-solid:#17122f;background:#17122f}
 html[data-genre=horror] dialog.sheet{background:#141010}
 html[data-genre=romance] dialog.sheet{background:#fff8fa}
-html[data-genre=detective] dialog.sheet{background:#f5eddb}
+html[data-genre=detective] dialog.sheet{background:#161513}
 .sheet-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px 22px;background:inherit;border-bottom:1px solid var(--line)}
 .sheet-head h2{margin:0;font-size:22px}
 .sheet-body{padding:18px 22px 24px}
@@ -324,170 +325,100 @@ html[data-genre=fantasy] .toast button,html[data-genre=horror] .toast button{col
 #scene svg{position:absolute}
 #celebrate{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent}
 
-/* Fantasy: stars, dragons, embers */
-.star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:twinkle 3s ease-in-out infinite}
-@keyframes twinkle{0%,100%{opacity:.2}50%{opacity:1}}
-.dragon{position:absolute;left:0;top:0;width:360px;height:180px;animation:fly linear infinite;filter:drop-shadow(0 0 10px rgba(255,140,60,.25))}
-.dragon .wing-a{transform-origin:215px 102px;animation:flapA .8s ease-in-out infinite}
-.dragon .wing-b{transform-origin:228px 102px;animation:flapB .8s ease-in-out infinite}
-@keyframes flapA{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(10deg) scaleY(.3)}}
-@keyframes flapB{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(-6deg) scaleY(-.55)}}
-@keyframes tail{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
-@keyframes fly{
-  0%{transform:translate(-380px,var(--y0)) scale(var(--s))}
-  25%{transform:translate(25vw,calc(var(--y0) - 50px)) scale(var(--s))}
-  50%{transform:translate(50vw,calc(var(--y0) + 20px)) scale(var(--s))}
-  75%{transform:translate(75vw,calc(var(--y0) - 40px)) scale(var(--s))}
-  100%{transform:translate(calc(100vw + 380px),var(--y0)) scale(var(--s))}
-}
-.fire{opacity:0;transform-origin:345px 74px;animation:breath 7s ease-in infinite}
-@keyframes breath{0%,78%,100%{opacity:0;transform:scaleX(.2)}84%{opacity:1;transform:scaleX(1)}92%{opacity:.8;transform:scaleX(1.15)}}
-.ember{position:absolute;bottom:-10px;width:5px;height:5px;border-radius:50%;background:radial-gradient(#ffd27a,#ff6a00);box-shadow:0 0 8px #ff8a00;animation:rise linear infinite}
-@keyframes rise{to{transform:translate(var(--dx),-105vh);opacity:0}}
-.moon{position:absolute;left:66vw;bottom:24vh;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7dc,#f3d98a 60%,#c9a24b);box-shadow:0 0 60px rgba(245,196,81,.35);opacity:.85}
-
-/* Romance: blooming roses, falling petals, hearts */
-.rose{position:absolute;width:110px;height:110px;opacity:.9}
-.rose .p{transform-box:fill-box;transform-origin:50% 100%;transform:scale(0);animation:bloom 1.4s cubic-bezier(.2,.9,.3,1.2) forwards}
-.rose .leaf{transform-box:fill-box;transform-origin:0 50%;transform:scale(0);animation:bloom 1s .2s ease forwards}
-@keyframes bloom{to{transform:scale(1)}}
-.petal{position:absolute;top:-30px;width:16px;height:12px;background:radial-gradient(ellipse at 30% 30%,#ffc2d1,#ef6f93);border-radius:80% 0 80% 0;opacity:.85;animation:fall linear infinite}
-@keyframes fall{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx),50vh) rotate(180deg)}100%{transform:translate(calc(var(--dx)*-.5),110vh) rotate(380deg)}}
-.heart{position:absolute;bottom:-30px;color:#f06292;animation:floatUp linear infinite;opacity:.5}
-@keyframes floatUp{to{transform:translate(var(--dx),-110vh) rotate(20deg);opacity:0}}
-
-/* Detective: lens spotlight, prints, string */
-.lens{position:absolute;left:0;top:0;width:150px;height:150px;animation:search 22s ease-in-out infinite}
-@keyframes search{0%{transform:translate(10vw,20vh) rotate(-10deg)}25%{transform:translate(70vw,30vh) rotate(8deg)}50%{transform:translate(55vw,70vh) rotate(-4deg)}75%{transform:translate(15vw,60vh) rotate(12deg)}100%{transform:translate(10vw,20vh) rotate(-10deg)}}
-.print{position:absolute;width:46px;opacity:0;animation:fadePrint 9s ease-in-out infinite}
-@keyframes fadePrint{0%,100%{opacity:0}30%,70%{opacity:.16}}
-.stamp{position:absolute;border:3px solid #a8261d;color:#a8261d;font:700 18px "Special Elite",monospace;padding:4px 12px;transform:rotate(-12deg);opacity:.12;letter-spacing:.06em}
-
-/* Horror: fog, bats, flicker, drips */
-.fog{position:absolute;left:-50%;width:200%;height:40vh;background:radial-gradient(ellipse at center,rgba(200,190,190,.10),transparent 65%);filter:blur(10px);animation:drift linear infinite}
-@keyframes drift{from{transform:translateX(0)}to{transform:translateX(25%)}}
-.bat{position:absolute;left:0;top:0;width:56px;height:28px;animation:batFly linear infinite}
-.bat .w{transform-origin:28px 14px;animation:batFlap .25s ease-in-out infinite alternate}
-@keyframes batFlap{to{transform:scaleY(.3)}}
-@keyframes batFly{0%{transform:translate(-80px,var(--y0))}30%{transform:translate(30vw,calc(var(--y0) + 40px))}60%{transform:translate(65vw,calc(var(--y0) - 30px))}100%{transform:translate(calc(100vw + 80px),calc(var(--y0) + 10px))}}
-.flicker{position:absolute;inset:0;background:#000;animation:flick 9s steps(1) infinite;opacity:0}
-@keyframes flick{0%,100%{opacity:0}91%{opacity:.35}92%{opacity:0}93.5%{opacity:.25}94%{opacity:0}}
-.eyes{position:absolute;width:40px;height:12px;opacity:0;animation:blink 11s infinite}
-.eyes::before,.eyes::after{content:"";position:absolute;top:0;width:10px;height:6px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 8px #ff2a1a}
-.eyes::before{left:4px}.eyes::after{right:4px}
-@keyframes blink{0%,60%,100%{opacity:0}65%,80%{opacity:.8}82%{opacity:0}84%,90%{opacity:.8}}
-html[data-genre=horror] h1{text-shadow:0 0 18px rgba(208,32,26,.35)}
-
-/* Neutral: slow paper particles */
-.dust{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--brand);opacity:.08;animation:floatUp linear infinite}
-
 /* Celebrations */
 .burst{position:absolute;left:50%;top:50%;font-size:28px;animation:burst 1.6s ease-out forwards}
 @keyframes burst{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1) rotate(var(--r));opacity:0}}
 .confetti{position:absolute;top:-20px;width:10px;height:14px;animation:confetti 2.6s ease-in forwards}
 @keyframes confetti{to{transform:translate(var(--dx),110vh) rotate(720deg)}}
-.big-dragon{position:absolute;top:28%;left:-520px;width:520px;animation:bigFly 3.4s ease-in-out forwards}
-@keyframes bigFly{to{transform:translateX(calc(100vw + 1040px))}}
-.big-rose{position:absolute;left:50%;top:50%;width:min(60vw,320px);transform:translate(-50%,-50%);animation:fadeAway 3.2s ease forwards}
-@keyframes fadeAway{0%,70%{opacity:1}100%{opacity:0}}
 .case-closed{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-10deg) scale(3);opacity:0;border:6px solid #a8261d;color:#a8261d;font:700 clamp(28px,6vw,54px) "Special Elite",monospace;padding:10px 26px;background:rgba(247,240,223,.85);animation:stamp 2.8s ease forwards}
 @keyframes stamp{10%{opacity:1;transform:translate(-50%,-50%) rotate(-10deg) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) rotate(-10deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(-10deg) scale(1)}}
-.spook{position:absolute;bottom:-200px;left:50%;width:180px;animation:ghostUp 3s ease-in-out forwards}
-@keyframes ghostUp{50%{transform:translate(-50%,-70vh) scale(1.1)}100%{transform:translate(-50%,-120vh);opacity:0}}
 
-/* Reduced motion: respect the OS setting and the in-app switch */
+
+
+
+/* ===== Realistic photo scenes ===== */
+.card,.stat,.shelf-tabs,.empty{backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+.empty{background:color-mix(in srgb,var(--surface) 70%,transparent)}
+#scene .photo{position:absolute;inset:-3%;background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease;animation:kenburns 60s ease-in-out infinite alternate}
+#scene .photo.ready{opacity:1}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.08) translate(-1%,-1%)}}
+#scene .shade{position:absolute;inset:0}
+html[data-genre=neutral] #scene .shade{background:linear-gradient(180deg,rgba(246,243,238,.90),rgba(246,243,238,.78) 50%,rgba(246,243,238,.92))}
+html[data-genre=neutral][data-mode=dark] #scene .shade{background:linear-gradient(180deg,rgba(21,24,31,.88),rgba(21,24,31,.75))}
+@media (prefers-color-scheme:dark){html[data-genre=neutral]:not([data-mode=light]) #scene .shade{background:linear-gradient(180deg,rgba(21,24,31,.88),rgba(21,24,31,.75))}}
+html[data-genre=fantasy] #scene .shade{background:linear-gradient(180deg,rgba(13,11,31,.72),rgba(13,11,31,.35) 45%,rgba(13,11,31,.7)),radial-gradient(ellipse at 50% 30%,transparent 30%,rgba(13,11,31,.5))}
+html[data-genre=romance] #scene .shade{background:linear-gradient(180deg,rgba(255,241,244,.72),rgba(255,241,244,.42) 50%,rgba(255,241,244,.7))}
+html[data-genre=darkromance] #scene .shade{background:linear-gradient(180deg,rgba(13,7,9,.75),rgba(13,7,9,.35) 50%,rgba(13,7,9,.78)),radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.6))}
+html[data-genre=detective] #scene .shade{background:linear-gradient(180deg,rgba(10,10,9,.78),rgba(10,10,9,.4) 50%,rgba(10,10,9,.75))}
+html[data-genre=detective] #scene .photo{filter:grayscale(1) contrast(1.15)}
+html[data-genre=horror] #scene .shade{background:linear-gradient(180deg,rgba(5,8,10,.72),rgba(5,8,10,.3) 50%,rgba(5,8,10,.7)),radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.65))}
+html[data-genre=horror] #scene .photo{filter:saturate(.7)}
+
+.mist{position:absolute;left:-60%;width:220%;height:45vh;background:radial-gradient(ellipse 40% 50% at 30% 50%,rgba(230,230,240,.22),transparent 70%),radial-gradient(ellipse 35% 45% at 75% 55%,rgba(230,230,240,.18),transparent 70%);filter:blur(18px);animation:mistDrift linear infinite}
+@keyframes mistDrift{from{transform:translateX(0)}to{transform:translateX(30%)}}
+html[data-genre=romance] .mist{display:none}
+
+.firefly{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:#fff6c8;box-shadow:0 0 6px 2px #ffe27a,0 0 18px 6px rgba(255,214,102,.45);animation:ffMove ease-in-out infinite alternate,ffBlink ease-in-out infinite}
+@keyframes ffMove{to{transform:translate(var(--dx),var(--dy))}}
+@keyframes ffBlink{0%,100%{opacity:.15}50%{opacity:1}}
+
+.dragon{position:absolute;left:0;top:0;width:360px;height:180px;animation:fly linear infinite;filter:blur(.6px)}
+.dragon.far{opacity:.8}
+.dragon .wing-a{transform-origin:215px 102px;animation:flapA 1.1s ease-in-out infinite}
+.dragon .wing-b{transform-origin:228px 102px;animation:flapB 1.1s ease-in-out infinite}
+@keyframes flapA{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(10deg) scaleY(.3)}}
+@keyframes flapB{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(-6deg) scaleY(-.55)}}
+@keyframes fly{0%,30%{transform:translate(-380px,var(--y0)) scale(var(--s))}65%{transform:translate(45vw,calc(var(--y0) - 40px)) scale(var(--s))}100%{transform:translate(calc(100vw + 380px),calc(var(--y0) + 10px)) scale(var(--s))}}
+
+.bokeh{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,200,215,.25) 55%,transparent 70%);filter:blur(2px);animation:bokeh ease-in-out infinite alternate}
+.bokeh.dark{background:radial-gradient(circle,rgba(255,180,120,.35),rgba(200,22,63,.15) 55%,transparent 70%)}
+@keyframes bokeh{0%{transform:translate(0,0);opacity:.3}50%{opacity:.8}100%{transform:translate(var(--dx),var(--dy));opacity:.4}}
+.petal.real{position:absolute;top:-40px;width:var(--sz);height:calc(var(--sz)*.8);border-radius:70% 10% 70% 30%;background:radial-gradient(ellipse at 30% 25%,#ffe1e8,#f49ab3 55%,#d96589);box-shadow:inset -2px -2px 4px rgba(150,30,70,.25);opacity:.9;animation:fall linear infinite}
+.petal.real.dark{background:radial-gradient(ellipse at 30% 25%,#d2334f,#8e0f2a 55%,#4a0614)}
+@keyframes fall{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx),50vh) rotate(200deg)}100%{transform:translate(calc(var(--dx)*-.4),110vh) rotate(420deg)}}
+.petal.shower{animation-name:fall;animation-iteration-count:1;animation-timing-function:ease-in}
+.candlelight{position:absolute;inset:0;background:radial-gradient(ellipse 50% 40% at 15% 100%,rgba(255,150,60,.22),transparent 70%),radial-gradient(ellipse 45% 35% at 90% 95%,rgba(255,150,60,.16),transparent 70%);animation:candle 3s ease-in-out infinite alternate}
+@keyframes candle{0%{opacity:.7}30%{opacity:1}55%{opacity:.8}80%{opacity:.95}100%{opacity:.75}}
+
+.blinds{position:absolute;inset:-20%;background:repeating-linear-gradient(-28deg,rgba(255,240,210,0) 0 44px,rgba(255,240,210,.06) 44px 70px);animation:blinds 20s ease-in-out infinite alternate}
+@keyframes blinds{to{transform:translate(40px,20px)}}
+.rain{position:absolute;top:-100px;width:1px;background:linear-gradient(180deg,transparent,rgba(220,230,255,.9));transform:rotate(12deg);animation:rain linear infinite}
+.rain.soft{background:linear-gradient(180deg,transparent,rgba(200,220,230,.7))}
+@keyframes rain{to{translate:-22vh 115vh}}
+.spot{position:absolute;inset:0;--x:60vw;--y:55vh;background:radial-gradient(circle 220px at var(--x) var(--y),rgba(255,236,190,.16),transparent 70%)}
+
+.apparition{position:absolute;width:120px;height:240px;border-radius:50% 50% 40% 40%/35% 35% 65% 65%;background:radial-gradient(ellipse at 50% 22%,rgba(235,240,245,.55),rgba(220,228,235,.22) 45%,transparent 72%);filter:blur(9px);opacity:0;animation:haunt ease-in-out infinite}
+@keyframes haunt{0%{opacity:0;transform:translate(0,20px)}25%{opacity:.6}50%{opacity:.25;transform:translate(var(--dx),-20px)}70%{opacity:.55}100%{opacity:0;transform:translate(calc(var(--dx)*-.3),0)}}
+.apparition.big{left:50%;top:50%;width:260px;height:480px;margin:-240px 0 0 -130px;animation:boo 2.6s ease forwards}
+@keyframes boo{0%{opacity:0;transform:scale(.6)}30%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
+.lightning{position:absolute;inset:0;background:rgba(210,225,255,.9);opacity:0;animation:bolt 13s steps(1) infinite}
+@keyframes bolt{0%,100%{opacity:0}88%{opacity:.35}88.6%{opacity:0}89.4%{opacity:.22}90%{opacity:0}}
+.tape.real{position:absolute;left:-10vw;bottom:9vh;width:80vw;height:30px;background:linear-gradient(180deg,#f7cf1d,#e2b400);color:#111;font:700 14px/30px "Inter",sans-serif;letter-spacing:.14em;white-space:nowrap;overflow:hidden;transform:rotate(-6deg);box-shadow:0 6px 16px rgba(0,0,0,.6);opacity:.8}
+.tape.real span{display:inline-block;animation:tapeMove 40s linear infinite}
+@keyframes tapeMove{to{transform:translateX(-50%)}}
+@media (max-width:600px){.tape.real{width:130vw;bottom:12vh}}
+
+.sunbeam{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,236,190,.22) 42%,transparent 56%);animation:beam 16s ease-in-out infinite alternate}
+@keyframes beam{to{opacity:.4;transform:translateX(4%)}}
+.mote{position:absolute;width:3px;height:3px;border-radius:50%;background:#c8a96a;opacity:.5;animation:ffMove ease-in-out infinite alternate}
+
+.theme-card .sw img{width:100%;height:100%;object-fit:cover}
+
+/* Celebrations (realistic) */
+.glowflash{position:absolute;inset:0;opacity:0;animation:gflash 1.6s ease forwards}
+.glowflash.gold{background:radial-gradient(circle at 50% 50%,rgba(255,214,102,.55),transparent 60%)}
+.glowflash.white{background:rgba(220,230,255,.7);animation-duration:.9s}
+@keyframes gflash{15%{opacity:1}100%{opacity:0}}
+.spark{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:#fff3c4;box-shadow:0 0 10px 3px #ffd166;animation:spark 2.2s ease-out forwards}
+@keyframes spark{from{transform:none;opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.dragon.pass{top:22%;width:520px;height:260px;--y0:0px;--s:1;animation:fly 3.4s ease-in-out forwards;filter:drop-shadow(0 0 20px rgba(255,190,80,.5))}
+
+/* Reduced motion: keep the still photo, drop moving particles */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-  #scene .dragon,#scene .phoenix,#scene .unicorn,#scene .shoot,#scene .drip,#scene .bat,#scene .ember,#scene .petal,#scene .heart,#scene .lens,#scene .fog,#scene .flicker,#scene .eyes,#scene .dust{display:none}
+  #scene .dragon,#scene .firefly,#scene .rain,#scene .petal,#scene .bokeh,#scene .mote,#scene .apparition,#scene .lightning,#scene .spot{display:none}
+  #scene .photo{transform:none}
 }
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-html.calm #scene .dragon,html.calm #scene .phoenix,html.calm #scene .unicorn,html.calm #scene .shoot,html.calm #scene .drip,html.calm #scene .bat,html.calm #scene .ember,html.calm #scene .petal,html.calm #scene .heart,html.calm #scene .lens,html.calm #scene .fog,html.calm #scene .flicker,html.calm #scene .eyes,html.calm #scene .dust,html.calm #celebrate{display:none}
-html[data-genre=horror] .topbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='18' viewBox='0 0 160 18'%3E%3Cpath fill='%238f1410' d='M0 0h160v3c-6 0-7 4-9 4s-2-4-8-4-5 11-8 11-3-11-9-11-5 5-8 5-4-5-11-5-4 14-7 14-3-14-9-14-5 6-8 6-4-6-10-6-5 9-8 9-3-9-9-9-6 4-9 4-4-4-10-4-4 7-7 7S9 3 0 3z'/%3E%3C/svg%3E") repeat-x;opacity:.85}
-html[data-genre=horror] .bat{width:84px;height:42px}
-@media (max-width:600px){.moon{width:80px;height:80px;left:62vw;bottom:14vh;opacity:.7}}
-
-/* ===== v2 scenes ===== */
-/* Fantasy */
-.castle{position:absolute;left:0;right:0;bottom:0;height:34vh;min-height:180px;opacity:.95}
-.castle svg{width:100%;height:100%}
-.castle .win{animation:winGlow 4s ease-in-out infinite}
-@keyframes winGlow{0%,100%{opacity:.95}45%{opacity:.55}50%{opacity:1}}
-.castle .flagcloth{transform-box:fill-box;transform-origin:0 50%;animation:flag 1.2s ease-in-out infinite alternate}
-@keyframes flag{to{transform:scaleX(.7) skewY(8deg)}}
-.shoot{position:absolute;width:120px;height:2px;background:linear-gradient(90deg,#fff,transparent);border-radius:2px;transform:rotate(-20deg);opacity:0;animation:shoot 14s linear infinite}
-@keyframes shoot{0%,92%{opacity:0;translate:0 0}93%{opacity:1}100%{opacity:0;translate:-300px 110px}}
-.phoenix{position:absolute;left:0;top:0;width:220px;height:90px;animation:phx 34s linear infinite;filter:drop-shadow(0 0 12px rgba(255,120,0,.6))}
-.phoenix .pwing{transform-box:fill-box;transform-origin:100% 100%;animation:flapA .6s ease-in-out infinite}
-@keyframes phx{0%,55%{transform:translate(-240px,var(--y0))}100%{transform:translate(calc(100vw + 240px),calc(var(--y0) - 120px))}}
-.unicorn{position:absolute;left:0;bottom:7vh;width:120px;height:86px;animation:gallop 28s linear infinite;filter:drop-shadow(0 0 14px rgba(200,170,255,.7))}
-@keyframes gallop{0%,40%{transform:translateX(-160px)}100%{transform:translateX(calc(100vw + 160px))}}
-.unicorn svg{animation:bob .4s ease-in-out infinite alternate}
-@keyframes bob{to{transform:translateY(-5px)}}
-.unicorn .leg{transform-box:fill-box;transform-origin:50% 0}
-.unicorn .l1,.unicorn .l4{animation:legA .4s ease-in-out infinite alternate}
-.unicorn .l2,.unicorn .l3{animation:legA .4s ease-in-out infinite alternate-reverse}
-@keyframes legA{from{transform:rotate(28deg)}to{transform:rotate(-28deg)}}
-.unicorn .utail{transform-box:fill-box;transform-origin:100% 0;animation:tailw .4s ease-in-out infinite alternate}
-@keyframes tailw{to{transform:rotate(12deg)}}
-.fairy{position:absolute;left:0;top:0;width:40px;height:40px;filter:drop-shadow(0 0 8px #fff);offset-rotate:0deg;animation:wander linear infinite alternate}
-.fairy svg{width:100%;height:100%;animation:twinkle 1.6s ease-in-out infinite}
-.fairy .fwing{transform-box:fill-box;transform-origin:50% 100%;animation:fw .12s linear infinite alternate}
-@keyframes fw{to{transform:scaleY(.4)}}
-@keyframes wander{from{offset-distance:0%}to{offset-distance:100%}}
-@media (max-width:600px){.castle{height:22vh;min-height:120px;opacity:.7}.unicorn{width:84px;height:60px;bottom:4vh}}
-
-/* Romance + dark romance */
-.petal.dark{background:radial-gradient(ellipse at 30% 30%,#a3122f,#3d0612)}
-.dr-moon{position:absolute;right:8vw;top:12vh;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f1dcdc,#b98a90 60%,#5a2a33);box-shadow:0 0 80px rgba(200,22,63,.35);opacity:.55}
-.vine-wrap{position:absolute;bottom:0;width:min(30vw,260px);height:min(64vh,420px)}
-.vine-wrap.left{left:0}.vine-wrap.right{right:0}
-.vine-wrap svg{width:100%;height:100%;overflow:visible}
-.vine{stroke-dasharray:900;stroke-dashoffset:900;animation:grow 4s ease-out forwards}
-@keyframes grow{to{stroke-dashoffset:0}}
-.vine-wrap .thorns,.vine-wrap .leafs{opacity:0;animation:fadeIn 1s 2.5s ease forwards}
-@keyframes fadeIn{to{opacity:1}}
-.candle{position:absolute;bottom:2vh;width:46px;height:122px}
-.candle.c1{left:max(16px,22vw)}.candle.c2{right:max(16px,24vw);transform:scale(.8);transform-origin:bottom}
-.candle .flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick2 .15s ease-in-out infinite alternate}
-.candle .glow{animation:glow 2.4s ease-in-out infinite alternate}
-@keyframes flick2{from{transform:scale(1,1) skewX(-2deg)}to{transform:scale(.92,1.08) skewX(3deg)}}
-@keyframes glow{to{opacity:.6}}
-.lace{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
-.petalc{background:radial-gradient(ellipse at 30% 30%,#c8163f,#3d0612);border-radius:80% 0 80% 0}
-
-/* Detective */
-.blinds{position:absolute;inset:-20%;background:repeating-linear-gradient(-28deg,rgba(42,33,24,0) 0 46px,rgba(42,33,24,.09) 46px 70px);animation:blinds 18s ease-in-out infinite alternate}
-@keyframes blinds{to{transform:translate(40px,20px)}}
-.board{position:absolute;inset:0}
-.board .strings{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
-.pol{position:absolute;width:96px;box-shadow:2px 4px 10px rgba(42,33,24,.35);opacity:.72}
-.pol svg{display:block;width:100%}
-.pol i{position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff6b5c,#a8261d);box-shadow:0 2px 2px rgba(0,0,0,.3)}
-.note{position:absolute;padding:10px 12px;background:#f6e27a;color:#2a2118;font:15px "Special Elite",monospace;box-shadow:2px 3px 8px rgba(42,33,24,.3);opacity:.7}
-@media (max-width:1100px){.pol,.note{opacity:.35}}
-.shoe{position:absolute;width:16px;height:34px;opacity:0;animation:step 9s ease-in-out infinite}
-@keyframes step{0%{opacity:0}8%,40%{opacity:.22}60%,100%{opacity:0}}
-.spot{position:absolute;inset:0;--x:50vw;--y:50vh;background:radial-gradient(circle 160px at var(--x) var(--y),rgba(255,248,220,.35),transparent 70%),radial-gradient(circle 300px at var(--x) var(--y),transparent 30%,rgba(42,33,24,.16) 100%)}
-.lens{animation:none!important}
-
-/* Horror */
-.h-moon{position:absolute;right:10vw;top:10vh;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#efe4d4,#b9a58f 70%);box-shadow:0 0 70px rgba(239,228,212,.25);opacity:.75}
-.tree{position:absolute;right:2vw;bottom:0;width:min(26vw,240px);height:min(52vh,360px)}
-.tree svg{width:100%;height:100%}
-.chalk{position:absolute;left:50%;bottom:3vh;width:min(46vw,340px);margin-left:max(-23vw,-170px);opacity:.18;transform:rotate(-6deg)}
-.tape{position:absolute;height:34px;background:#f2c200;color:#111;font:700 15px/34px "Inter",sans-serif;letter-spacing:.12em;white-space:nowrap;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.5);opacity:.85}
-.tape span{display:inline-block;animation:tapeMove 30s linear infinite}
-@keyframes tapeMove{to{transform:translateX(-50%)}}
-.tape.t1{left:-8vw;bottom:14vh;width:70vw;transform:rotate(-8deg)}
-.tape.t2{right:-10vw;bottom:24vh;width:46vw;transform:rotate(11deg);opacity:.6}
-@media (max-width:600px){.tape.t1{width:120vw;bottom:10vh}}
-.hand{position:absolute;width:60px;opacity:0;animation:handIn 16s ease-in infinite}
-@keyframes handIn{0%,10%{opacity:0}30%,85%{opacity:.4}100%{opacity:0}}
-.ghost{position:absolute;opacity:0;filter:drop-shadow(0 0 18px rgba(240,235,230,.35));animation:haunt ease-in-out infinite}
-.ghost svg{width:100%;display:block}
-.ghost .gbody{transform-box:fill-box;transform-origin:50% 0;animation:sway 3s ease-in-out infinite alternate}
-@keyframes sway{to{transform:skewX(6deg)}}
-@keyframes haunt{0%{opacity:0;transform:translate(0,30px)}20%{opacity:.55}50%{opacity:.35;transform:translate(var(--dx),-30px)}80%{opacity:.5}100%{opacity:0;transform:translate(calc(var(--dx)*-.4),10px)}}
-.drip{position:absolute;top:58px;width:6px;height:14px;border-radius:50% 50% 50% 50%/30% 30% 70% 70%;background:#8f1410;opacity:0;animation:dripFall linear infinite}
-@keyframes dripFall{0%,60%{opacity:0;transform:translateY(0)}62%{opacity:.9}100%{opacity:.6;transform:translateY(100vh)}}
-@media (max-width:600px){.h-moon{width:64px;height:64px;right:-12px;top:auto;bottom:30vh;opacity:.45}.dr-moon{width:80px;height:80px;right:-16px;top:auto;bottom:34vh}}
+html.calm #scene .dragon,html.calm #scene .firefly,html.calm #scene .rain,html.calm #scene .petal,html.calm #scene .bokeh,html.calm #scene .mote,html.calm #scene .apparition,html.calm #scene .lightning,html.calm #scene .spot,html.calm #celebrate{display:none}
+html.calm #scene .photo{transform:none}
