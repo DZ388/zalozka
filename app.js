@@ -1,0 +1,918 @@
+/* Záložka – čitateľský denník. Vanilla JS, no build step. */
+{
+"use strict";
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 86400000);
+const fmtD = (s) => s ? parseD(s).toLocaleDateString("sk-SK", { day: "numeric", month: "long", year: "numeric" }) : "";
+const plural = (n, one, few, many) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
+const nKnih = (n) => `${n} ${plural(n, "kniha", "knihy", "kníh")}`;
+const nDni = (n) => `${n} ${plural(n, "deň", "dni", "dní")}`;
+const nStran = (n) => `${n.toLocaleString("sk-SK")} ${plural(n, "strana", "strany", "strán")}`;
+const MONTHS = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
+const SHELVES = { reading: "Čítam", want: "Chcem si prečítať", read: "Prečítané" };
+const RATING_WORDS = ["", "Nič moc", "Dalo sa", "Dobrá", "Veľmi dobrá", "Srdcovka!"];
+const GENRES = {
+  neutral: { name: "Neutrálna", sub: "Čistý papier a atrament" },
+  fantasy: { name: "Fantasy", sub: "Draky, mesiac a mágia" },
+  romance: { name: "Romantika", sub: "Ruže a jemná ružová" },
+  detective: { name: "Detektívka", sub: "Lupa, spisy a stopy" },
+  horror: { name: "Horor", sub: "Tma, netopiere a hmla" },
+};
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- storage ---------- */
+const LS_KEY = "zalozka:v1";
+const defaults = () => ({ books: [], settings: { genre: "neutral", name: "", goal: 12, calm: false, mode: "auto", onboarded: false } });
+
+const LocalStore = {
+  kind: "local",
+  async load() {
+    try { const raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  },
+  async save(data) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch { toast("Prehliadač nedovolil uložiť dáta."); }
+  },
+};
+
+const CFG = window.ZALOZKA_CONFIG || {};
+let sb = null;
+if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
+  try { sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey); } catch (e) { console.error(e); }
+}
+let user = null;
+
+const CloudStore = {
+  kind: "cloud",
+  async load() {
+    const { data, error } = await sb.from("reading_data").select("data").eq("user_id", user.id).maybeSingle();
+    if (error) throw error;
+    return data ? data.data : null;
+  },
+  async save(d) {
+    const { error } = await sb.from("reading_data").upsert({ user_id: user.id, data: d, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  },
+};
+
+let store = LocalStore;
+let state = defaults();
+let saveTimer = null;
+function save() {
+  LocalStore.save(state); // always keep a local cache
+  if (store === CloudStore) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try { await CloudStore.save(state); } catch (e) { console.error(e); toast("Nepodarilo sa uložiť online. Skúsim znova pri ďalšej zmene."); }
+    }, 600);
+  }
+}
+const book = (id) => state.books.find((b) => b.id === id);
+
+/* ---------- theme ---------- */
+function applyTheme() {
+  const s = state.settings, root = document.documentElement;
+  root.dataset.genre = s.genre;
+  if (s.mode && s.mode !== "auto") root.dataset.mode = s.mode; else delete root.dataset.mode;
+  root.classList.toggle("calm", !!s.calm);
+  const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
+  $('meta[name="theme-color"]').content = bg || "#f6f3ee";
+  window.ZScenes && ZScenes.build(s.genre);
+}
+let resizeT;
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => ZScenes.build(state.settings.genre), 400); });
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg, action) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ""}`;
+  if (action) t.querySelector("button").onclick = () => { action.fn(); t.classList.remove("show"); };
+  t.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("show"), action ? 6000 : 3200);
+}
+
+/* ---------- covers ---------- */
+function hueOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function coverHTML(b, size = "") {
+  const h = hueOf(b.title || "?");
+  const ph = `<div class="ph" style="--c1:hsl(${h} 45% 32%);--c2:hsl(${(h + 40) % 360} 55% 55%)"><span>${esc(b.title)}</span><small>${esc((b.authors || []).join(", "))}</small></div>`;
+  if (!b.cover) return `<div class="cover ${size}">${ph}</div>`;
+  return `<div class="cover ${size}">${ph}<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<20)this.remove()"></div>`;
+}
+const starsStatic = (r) => r ? `<span class="stars-static" aria-label="${r} z 5 hviezdičiek">${"★".repeat(r)}${"☆".repeat(5 - r)}</span>` : "";
+const pct = (b) => (b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b.pages) * 100)) : 0);
+
+/* ---------- book search (Google Books + Open Library) ---------- */
+const cleanIsbn = (s) => String(s || "").replace(/[^0-9Xx]/g, "").toUpperCase();
+const isIsbn = (s) => { const c = cleanIsbn(s); return (c.length === 13 && /^97[89]/.test(c)) || c.length === 10; };
+
+function fromGoogle(it) {
+  const v = it.volumeInfo || {};
+  const ids = v.industryIdentifiers || [];
+  const isbn = (ids.find((i) => i.type === "ISBN_13") || ids.find((i) => i.type === "ISBN_10") || {}).identifier || "";
+  let cover = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || "";
+  cover = cover.replace(/^http:/, "https:").replace("&edge=curl", "");
+  return { src: "google", key: "g:" + it.id, title: v.title + (v.subtitle && v.title.length < 30 ? ": " + v.subtitle : ""), authors: v.authors || [], cover, pages: v.pageCount || 0, year: (v.publishedDate || "").slice(0, 4), isbn, categories: v.categories || [] };
+}
+function fromOL(d) {
+  return { src: "openlibrary", key: "ol:" + d.key, title: d.title, authors: d.author_name || [], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : (d.isbn && d.isbn[0] ? `https://covers.openlibrary.org/b/isbn/${d.isbn[0]}-M.jpg?default=false` : ""), pages: d.number_of_pages_median || 0, year: d.first_publish_year ? String(d.first_publish_year) : "", isbn: (d.isbn || []).find((x) => x.length === 13) || (d.isbn || [])[0] || "", categories: (d.subject || []).slice(0, 3) };
+}
+async function getJSON(url, signal) {
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function searchBooks(q, signal) {
+  const isbn = isIsbn(q) ? cleanIsbn(q) : "";
+  const gq = isbn ? "isbn:" + isbn : q;
+  const g = getJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gq)}&maxResults=15&printType=books`, signal)
+    .then((j) => (j.items || []).map(fromGoogle)).catch((e) => { if (e.name === "AbortError") throw e; return []; });
+  const o = getJSON(`https://openlibrary.org/search.json?${isbn ? "isbn=" + isbn : "q=" + encodeURIComponent(q)}&limit=12&fields=key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject`, signal)
+    .then((j) => (j.docs || []).map(fromOL)).catch((e) => { if (e.name === "AbortError") throw e; return []; });
+  const [gr, or] = await Promise.all([g, o]);
+  // interleave, dedupe by title + first author, fill missing covers/pages from the twin
+  const seen = new Map(), out = [];
+  const norm = (b) => (b.title || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + ((b.authors[0] || "").toLowerCase().split(" ").pop() || "");
+  const max = Math.max(gr.length, or.length);
+  for (let i = 0; i < max; i++) for (const b of [gr[i], or[i]]) {
+    if (!b || !b.title) continue;
+    const k = norm(b);
+    if (seen.has(k)) { const t = seen.get(k); t.cover ||= b.cover; t.pages ||= b.pages; t.isbn ||= b.isbn; t.year ||= b.year; continue; }
+    seen.set(k, b); out.push(b);
+  }
+  return out.slice(0, 20);
+}
+
+/* ---------- book operations ---------- */
+function addBook(r, shelf) {
+  const exists = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
+  if (exists) { toast("Túto knihu už máš na poličke."); openBook(exists.id); return; }
+  const b = { id: uid(), key: r.key || "manual:" + uid(), src: r.src || "manual", title: r.title, authors: r.authors || [], cover: r.cover || "", pages: Number(r.pages) || 0, year: r.year || "", isbn: r.isbn || "", categories: r.categories || [],
+    shelf, startDate: shelf === "reading" ? today() : "", endDate: "", currentPage: 0, rating: 0, review: "", quotes: [], log: [], addedAt: Date.now() };
+  state.books.unshift(b);
+  save();
+  $("#addDlg").close();
+  render();
+  toast(shelf === "reading" ? `Začínaš čítať „${b.title}“. Veľa zábavy!` : `„${b.title}“ je na poličke Chcem si prečítať.`, { label: "Späť", fn: () => { state.books = state.books.filter((x) => x.id !== b.id); save(); render(); } });
+}
+
+function setShelf(b, shelf) {
+  const prev = b.shelf;
+  b.shelf = shelf;
+  if (shelf === "reading" && !b.startDate) b.startDate = today();
+  if (shelf === "read") {
+    if (!b.startDate) b.startDate = today();
+    if (!b.endDate) b.endDate = today();
+    if (b.pages) b.currentPage = b.pages;
+    if (prev !== "read") { logDay(b); ZScenes.celebrate(state.settings.genre); }
+  }
+  if (shelf !== "read") b.endDate = "";
+  save();
+}
+function logDay(b, page) {
+  const d = today();
+  const last = b.log[b.log.length - 1];
+  const p = page ?? b.currentPage ?? 0;
+  if (last && last.d === d) last.p = p; else b.log.push({ d, p });
+}
+
+/* ---------- stats ---------- */
+function readingDays() {
+  const s = new Set();
+  for (const b of state.books) for (const l of b.log || []) s.add(l.d);
+  return s;
+}
+function streaks() {
+  const days = readingDays();
+  let cur = 0, d = today();
+  if (!days.has(d)) d = addDays(d, -1);
+  while (days.has(d)) { cur++; d = addDays(d, -1); }
+  const sorted = [...days].sort();
+  let best = 0, run = 0, prev = null;
+  for (const x of sorted) { run = prev && daysBetween(prev, x) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; }
+  return { cur, best, readToday: days.has(today()) };
+}
+const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
+
+/* ---------- router ---------- */
+const ROUTES = { domov: renderHome, kniznica: renderLibrary, statistiky: renderStats, citaty: renderQuotes };
+let libShelf = "reading", libFilter = "", libSort = "added", statYear = new Date().getFullYear(), quoteFilter = "";
+function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
+function render() {
+  document.body.classList.toggle("bare", !state.settings.onboarded);
+  if (!state.settings.onboarded) return renderOnboarding();
+  const r = route();
+  $$(".tabs a").forEach((a) => (a.dataset.route === r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  ROUTES[r]();
+}
+addEventListener("hashchange", () => { render(); $("#main").focus({ preventScroll: true }); scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" }); });
+
+/* ---------- views ---------- */
+function greeting() {
+  const h = new Date().getHours();
+  const g = h < 10 ? "Dobré ráno" : h < 18 ? "Ahoj" : "Dobrý večer";
+  return state.settings.name ? `${g}, ${esc(state.settings.name)}` : g;
+}
+const TAGLINES = {
+  neutral: "Kam ťa dnes zavedie ďalšia kapitola?",
+  fantasy: "Draci čakajú. Ktorý svet dnes otvoríš?",
+  romance: "Ktorý príbeh ti dnes rozbúši srdce?",
+  detective: "Stopy vedú k ďalšej kapitole. Pokračujeme vo vyšetrovaní?",
+  horror: "Zhasni svetlo… a čítaj ďalej, ak sa odvážiš.",
+};
+
+function renderHome() {
+  const reading = state.books.filter((b) => b.shelf === "reading");
+  const want = state.books.filter((b) => b.shelf === "want");
+  const y = new Date().getFullYear();
+  const done = finishedIn(y);
+  const pages = done.reduce((s, b) => s + (b.pages || 0), 0);
+  const st = streaks();
+  const goal = state.settings.goal || 0;
+  const gp = goal ? Math.min(100, Math.round((done.length / goal) * 100)) : 0;
+  const allQ = state.books.flatMap((b) => (b.quotes || []).map((q) => ({ ...q, book: b })));
+  const q = allQ.length ? allQ[Math.floor(Math.random() * allQ.length)] : null;
+
+  $("#main").innerHTML = `
+  <section class="hero">
+    <div class="hello">
+      <h1>${greeting()}</h1>
+      <p>${TAGLINES[state.settings.genre]}</p>
+      <div class="stats-mini">
+        <div class="stat flame"><b>${st.cur}</b><span>${plural(st.cur, "deň", "dni", "dní")} v rade${st.cur && !st.readToday ? " – dnes ešte nie!" : ""}</span></div>
+        <div class="stat"><b>${done.length}</b><span>${plural(done.length, "kniha", "knihy", "kníh")} v roku ${y}</span></div>
+        <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>${plural(pages, "strana", "strany", "strán")} v roku ${y}</span></div>
+      </div>
+    </div>
+    <div class="card goal">
+      <div class="ring" style="--p:${gp}" role="img" aria-label="Ročný cieľ: ${done.length} z ${goal}"><div><b>${done.length}/${goal}</b><small>ročný cieľ</small></div></div>
+      <div>
+        <h3>Čitateľská výzva ${y}</h3>
+        <p class="muted">${goal ? (done.length >= goal ? "Cieľ splnený! Si úžasná. Zvýšiš si ho?" : `Ešte ${nKnih(goal - done.length)} do cieľa.`) : "Nastav si, koľko kníh chceš tento rok prečítať."}</p>
+        <button class="btn ghost small" data-act="goal">Upraviť cieľ</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-reading">
+    <div class="section-head"><h2 id="h-reading">Práve čítam</h2>${reading.length ? `<a class="btn quiet small" href="#kniznica" data-shelf="reading">Všetky (${reading.length})</a>` : ""}</div>
+    ${reading.length ? `<div class="reading-list">${reading.slice(0, 6).map(readingCard).join("")}</div>` : `
+      <div class="empty"><h3>${state.books.length ? "Momentálne nič nečítaš" : "Tvoja polička je zatiaľ prázdna"}</h3>
+      <p>${state.books.length ? "Vyber si niečo z poličky Chcem si prečítať, alebo pridaj novú knihu." : "Vyhľadaj prvú knihu podľa názvu alebo naskenuj čiarový kód."}</p>
+      <button class="btn" data-act="add">Pridať knihu</button></div>`}
+  </section>
+
+  ${q ? `<section class="section" aria-labelledby="h-q"><h2 id="h-q" class="sr">Citát dňa</h2>
+    <blockquote class="card quote-card">${esc(q.text)}<cite>— ${esc(q.book.title)}${q.page ? `, s. ${esc(q.page)}` : ""}</cite></blockquote></section>` : ""}
+
+  ${want.length ? `<section class="section" aria-labelledby="h-want">
+    <div class="section-head"><h2 id="h-want">Ďalšie na rade</h2><a class="btn quiet small" href="#kniznica" data-shelf="want">Všetky (${want.length})</a></div>
+    <div class="book-grid">${want.slice(0, 6).map(tile).join("")}</div></section>` : ""}
+  `;
+}
+
+function readingCard(b) {
+  const p = pct(b);
+  return `<article class="card reading">
+    <button class="book-tile" data-open="${b.id}" aria-label="Otvoriť ${esc(b.title)}">${coverHTML(b)}</button>
+    <div>
+      <h3>${esc(b.title)}</h3>
+      <div class="author">${esc(b.authors.join(", ") || "Neznámy autor")}</div>
+      ${b.pages ? `<div class="bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Pokrok"><i style="width:${p}%"></i></div>
+      <div class="prog-label"><span>Strana ${b.currentPage || 0} z ${b.pages}</span><b>${p} %</b></div>` : `<p class="muted">Strana ${b.currentPage || 0}</p>`}
+      <div class="row" style="margin-top:12px"><button class="btn small" data-progress="${b.id}">Zapísať pokrok</button><button class="btn ghost small" data-finish="${b.id}">Dočítané</button></div>
+    </div>
+  </article>`;
+}
+
+function tile(b) {
+  return `<button class="book-tile" data-open="${b.id}">
+    ${coverHTML(b)}
+    <span class="t">${esc(b.title)}</span>
+    <span class="a">${esc(b.authors.join(", "))}</span>
+    ${b.shelf === "reading" && b.pages ? `<span class="mini-bar" aria-label="${pct(b)} % prečítané"><i style="width:${pct(b)}%"></i></span>` : ""}
+    ${b.shelf === "read" ? starsStatic(b.rating) : ""}
+  </button>`;
+}
+
+function renderLibrary() {
+  const counts = { reading: 0, want: 0, read: 0 };
+  state.books.forEach((b) => counts[b.shelf]++);
+  let list = state.books.filter((b) => b.shelf === libShelf);
+  if (libFilter) {
+    const f = libFilter.toLowerCase();
+    list = list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f));
+  }
+  const sorters = {
+    added: (a, b) => b.addedAt - a.addedAt,
+    title: (a, b) => a.title.localeCompare(b.title, "sk"),
+    author: (a, b) => (a.authors[0] || "").localeCompare(b.authors[0] || "", "sk"),
+    rating: (a, b) => (b.rating || 0) - (a.rating || 0),
+    finished: (a, b) => (b.endDate || "").localeCompare(a.endDate || ""),
+  };
+  list.sort(sorters[libSort] || sorters.added);
+  $("#main").innerHTML = `
+    <h1>Moje poličky</h1>
+    <div class="shelf-tabs" role="group" aria-label="Polička">
+      ${Object.entries(SHELVES).map(([k, v]) => `<button type="button" data-shelftab="${k}" aria-pressed="${k === libShelf}">${v}<span class="count">${counts[k]}</span></button>`).join("")}
+    </div>
+    <div class="lib-tools">
+      <label class="sr" for="libq">Hľadať v poličke</label>
+      <input id="libq" type="search" placeholder="Hľadať v poličke…" value="${esc(libFilter)}">
+      <label class="sr" for="libsort">Zoradiť</label>
+      <select id="libsort">
+        ${[["added", "Naposledy pridané"], ["title", "Podľa názvu"], ["author", "Podľa autora"], ["rating", "Podľa hodnotenia"], ["finished", "Podľa dočítania"]].map(([k, v]) => `<option value="${k}" ${k === libSort ? "selected" : ""}>${v}</option>`).join("")}
+      </select>
+    </div>
+    <div id="libGrid">${list.length ? `<div class="book-grid">${list.map(tile).join("")}</div>` : `<div class="empty"><h3>${libFilter ? "Nič som nenašla" : "Táto polička je prázdna"}</h3><p>${libFilter ? "Skús iné slovo." : "Pridaj knihu a objaví sa tu."}</p>${libFilter ? "" : '<button class="btn" data-act="add">Pridať knihu</button>'}</div>`}</div>`;
+  const inp = $("#libq");
+  inp.oninput = () => { libFilter = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = $("#libq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#libsort").onchange = (e) => { libSort = e.target.value; renderLibrary(); $("#libsort").focus(); };
+}
+
+function renderStats() {
+  const years = new Set([new Date().getFullYear()]);
+  state.books.forEach((b) => b.endDate && years.add(+b.endDate.slice(0, 4)));
+  const done = finishedIn(statYear);
+  const pages = done.reduce((s, b) => s + (b.pages || 0), 0);
+  const rated = done.filter((b) => b.rating);
+  const avg = rated.length ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length) : 0;
+  const durs = done.filter((b) => b.startDate && b.endDate).map((b) => Math.max(1, daysBetween(b.startDate, b.endDate) + 1));
+  const avgDur = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : 0;
+  const st = streaks();
+  const perMonth = Array(12).fill(0);
+  done.forEach((b) => perMonth[+b.endDate.slice(5, 7) - 1]++);
+  const maxM = Math.max(1, ...perMonth);
+  const dist = [5, 4, 3, 2, 1].map((r) => ({ r, n: rated.filter((b) => b.rating === r).length }));
+  const maxD = Math.max(1, ...dist.map((d) => d.n));
+  const authors = {};
+  state.books.filter((b) => b.shelf === "read").forEach((b) => b.authors.slice(0, 1).forEach((a) => (authors[a] = (authors[a] || 0) + 1)));
+  const topA = Object.entries(authors).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxA = Math.max(1, ...topA.map((a) => a[1]));
+  // heatmap: last 26 weeks
+  const days = {};
+  state.books.forEach((b) => (b.log || []).forEach((l) => (days[l.d] = (days[l.d] || 0) + 1)));
+  const t = today();
+  const dow = (parseD(t).getDay() + 6) % 7; // Monday = 0
+  const start = addDays(t, -(25 * 7 + dow));
+  const cells = [];
+  for (let d = start; d <= t; d = addDays(d, 1)) { const n = days[d] || 0; cells.push(`<i class="${n ? "l" + Math.min(3, n) : ""}${d === t ? " today" : ""}" title="${fmtD(d)}${n ? " – čítala si" : ""}"></i>`); }
+  const fastest = done.filter((b) => b.startDate && b.endDate).sort((a, b) => daysBetween(a.startDate, a.endDate) - daysBetween(b.startDate, b.endDate))[0];
+  const longest = [...done].sort((a, b) => (b.pages || 0) - (a.pages || 0))[0];
+
+  $("#main").innerHTML = `
+    <div class="section-head"><h1 style="margin:0">Štatistiky</h1>
+      <label class="row" style="font-weight:600">Rok <select id="yearSel" style="width:auto">${[...years].sort((a, b) => b - a).map((y) => `<option ${y === statYear ? "selected" : ""}>${y}</option>`).join("")}</select></label></div>
+    <div class="kpis">
+      <div class="stat"><b>${done.length}</b><span>${plural(done.length, "prečítaná kniha", "prečítané knihy", "prečítaných kníh")}</span></div>
+      <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>prečítaných strán</span></div>
+      <div class="stat"><b>${avg ? avg.toFixed(1).replace(".", ",") : "–"}</b><span>priemerné hodnotenie</span></div>
+      <div class="stat"><b>${avgDur || "–"}</b><span>${avgDur ? plural(avgDur, "deň", "dni", "dní") : "dní"} priemerne na knihu</span></div>
+      <div class="stat flame"><b>${st.cur}</b><span>aktuálny streak</span></div>
+      <div class="stat"><b>${st.best}</b><span>najdlhší streak</span></div>
+    </div>
+    <section class="section card" aria-labelledby="h-m"><h2 id="h-m">Knihy po mesiacoch</h2>
+      <div class="months">${perMonth.map((n, i) => `<div class="m ${n ? "" : "zero"}"><b>${n || ""}</b><i style="height:${(n / maxM) * 100}%"></i><span>${MONTHS[i]}</span></div>`).join("")}</div>
+    </section>
+    <section class="section card" aria-labelledby="h-h"><h2 id="h-h">Dni čítania</h2>
+      <p class="muted">Posledných 26 týždňov. Každý zápis pokroku je jeden deň čítania. Najdlhšia séria: ${nDni(st.best)}.</p>
+      <div class="heat" role="img" aria-label="Kalendár dní čítania">${cells.join("")}</div>
+    </section>
+    <div class="two section">
+      <section class="card" aria-labelledby="h-r"><h2 id="h-r">Hodnotenia</h2>
+        ${rated.length ? `<div class="hbars">${dist.map((d) => `<div class="hbar"><span>${"★".repeat(d.r)}</span><span class="track"><i style="width:${(d.n / maxD) * 100}%"></i></span><b>${d.n}</b></div>`).join("")}</div>` : '<p class="muted">Keď dočítaš a ohodnotíš knihu, uvidíš tu rozdelenie.</p>'}
+      </section>
+      <section class="card" aria-labelledby="h-a"><h2 id="h-a">Obľúbení autori</h2>
+        ${topA.length ? `<div class="hbars">${topA.map(([a, n]) => `<div class="hbar"><span title="${esc(a)}">${esc(a)}</span><span class="track"><i style="width:${(n / maxA) * 100}%"></i></span><b>${n}</b></div>`).join("")}</div>` : '<p class="muted">Zatiaľ žiadni. Prvá dočítaná kniha to zmení.</p>'}
+      </section>
+    </div>
+    ${fastest || longest ? `<div class="two section">
+      ${fastest ? `<div class="card"><h3>Najrýchlejšie dočítaná</h3><p><b>${esc(fastest.title)}</b><br><span class="muted">za ${nDni(daysBetween(fastest.startDate, fastest.endDate) + 1)}</span></p></div>` : ""}
+      ${longest && longest.pages ? `<div class="card"><h3>Najhrubšia kniha</h3><p><b>${esc(longest.title)}</b><br><span class="muted">${nStran(longest.pages)}</span></p></div>` : ""}
+    </div>` : ""}`;
+  $("#yearSel").onchange = (e) => { statYear = +e.target.value; renderStats(); $("#yearSel").focus(); };
+}
+
+function renderQuotes() {
+  let all = state.books.flatMap((b) => (b.quotes || []).map((q) => ({ ...q, book: b })));
+  if (quoteFilter) { const f = quoteFilter.toLowerCase(); all = all.filter((q) => (q.text + q.book.title).toLowerCase().includes(f)); }
+  all.sort((a, b) => (b.at || 0) - (a.at || 0));
+  $("#main").innerHTML = `
+    <h1>Obľúbené citáty</h1>
+    <p class="muted">Citát pridáš v detaile knihy, v časti Citáty.</p>
+    <div class="lib-tools"><label class="sr" for="qq">Hľadať v citátoch</label><input id="qq" type="search" placeholder="Hľadať v citátoch…" value="${esc(quoteFilter)}"></div>
+    ${all.length ? `<div class="quotes">${all.map((q) => `
+      <figure class="quote" style="margin:0"><p>${esc(q.text)}</p>
+        <figcaption class="q-meta"><span><button class="btn quiet small" data-open="${q.book.id}" style="padding:0 6px">${esc(q.book.title)}</button>${q.page ? ` · s. ${esc(q.page)}` : ""}</span>
+        <button class="btn quiet small" data-copy="${esc(q.text)}">Kopírovať</button></figcaption></figure>`).join("")}</div>`
+      : `<div class="empty"><h3>Zatiaľ žiadne citáty</h3><p>Otvor knihu, ktorú čítaš, a ulož si vetu, ktorá ťa chytila za srdce.</p></div>`}`;
+  const inp = $("#qq");
+  inp.oninput = () => { quoteFilter = inp.value; const p = inp.selectionStart; renderQuotes(); const n = $("#qq"); n.focus(); n.setSelectionRange(p, p); };
+}
+
+/* ---------- onboarding ---------- */
+function themeCards(current) {
+  return `<div class="themes" role="group" aria-label="Téma podľa žánru">${Object.entries(GENRES).map(([k, g]) => `
+    <button type="button" class="theme-card" data-genre="${k}" aria-pressed="${k === current}">
+      <span class="sw">${ZScenes.SWATCH[k]}</span><span class="nm">${g.name}<small>${g.sub}</small></span>
+    </button>`).join("")}</div>`;
+}
+function renderOnboarding() {
+  $$(".tabs a").forEach((a) => a.removeAttribute("aria-current"));
+  $("#main").innerHTML = `
+    <section class="auth" style="max-width:720px">
+      <div class="card">
+        <h1>Vitaj v Záložke</h1>
+        <p class="muted">Tvoj čitateľský denník. Najprv si ho prispôsob, potom pridáš prvú knihu.</p>
+        <form id="onb">
+          <label>Ako ťa mám oslovovať?<input name="name" autocomplete="given-name" placeholder="Tvoje meno" value="${esc(state.settings.name)}"></label>
+          <h2 style="margin-top:22px;font-size:20px">Aký žáner máš najradšej?</h2>
+          <p class="muted" style="font-size:14px">Podľa neho sa zmení vzhľad appky. Kedykoľvek to zmeníš v nastaveniach.</p>
+          ${themeCards(state.settings.genre)}
+          <label style="margin-top:22px">Koľko kníh chceš tento rok prečítať?<input name="goal" type="number" min="1" max="500" inputmode="numeric" value="${state.settings.goal}"></label>
+          <button class="btn" style="margin-top:20px;width:100%">Začať čítať</button>
+        </form>
+      </div>
+    </section>`;
+  $("#onb").onsubmit = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    state.settings.name = String(f.get("name") || "").trim();
+    state.settings.goal = Math.max(1, +f.get("goal") || 12);
+    state.settings.onboarded = true;
+    save();
+    location.hash = "#domov";
+    render();
+  };
+}
+
+/* ---------- add / search dialog ---------- */
+let searchCtl = null, searchT = null, lastResults = [];
+function openAdd(prefill = "") {
+  const d = $("#addDlg");
+  $("#q").value = prefill;
+  $("#results").innerHTML = "";
+  d.showModal();
+  $("#q").focus();
+  if (prefill) runSearch(prefill);
+}
+function resultHTML(r, i) {
+  const owned = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
+  return `<div class="result">
+    ${coverHTML(r)}
+    <div><h3>${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
+    <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
+      `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
+  </div>`;
+}
+async function runSearch(q) {
+  q = q.trim();
+  const box = $("#results");
+  if (searchCtl) searchCtl.abort();
+  if (q.length < 2) { box.innerHTML = ""; return; }
+  searchCtl = new AbortController();
+  box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  box.setAttribute("aria-busy", "true");
+  try {
+    lastResults = await searchBooks(q, searchCtl.signal);
+    box.removeAttribute("aria-busy");
+    box.innerHTML = lastResults.length ? `<p class="sr">Nájdených ${lastResults.length} výsledkov</p>` + lastResults.map(resultHTML).join("")
+      : `<div class="empty"><h3>Nič som nenašla</h3><p>Skús iný tvar názvu, meno autora, alebo knihu zadaj ručne nižšie.</p></div>`;
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    box.removeAttribute("aria-busy");
+    box.innerHTML = `<div class="empty"><h3>Vyhľadávanie teraz nefunguje</h3><p>Skontroluj internet. Knihu môžeš zatiaľ zadať ručne.</p></div>`;
+  }
+}
+$("#q").addEventListener("input", (e) => { clearTimeout(searchT); searchT = setTimeout(() => runSearch(e.target.value), 380); });
+$("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(searchT); runSearch(e.target.value); } });
+$("#manualForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), src: "manual" }, "reading");
+  e.target.reset();
+});
+
+/* ---------- ISBN scanner ---------- */
+let stream = null, scanLoop = null, zxReader = null;
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+async function getDetector() {
+  if ("BarcodeDetector" in window) {
+    try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes("ean_13")) return new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] }); } catch {}
+  }
+  return null;
+}
+async function ensureZX() {
+  if (!window.ZXing) await loadScript("https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js");
+  return window.ZXing;
+}
+function stopScan() {
+  clearInterval(scanLoop); scanLoop = null;
+  if (zxReader) { try { zxReader.reset(); } catch {} zxReader = null; }
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+}
+function onCode(code) {
+  const c = cleanIsbn(code);
+  if (!isIsbn(c)) { $("#scanMsg").textContent = `Našla som kód ${c}, ale nevyzerá ako ISBN. Skús kód s číslom začínajúcim 978 alebo 979.`; return false; }
+  stopScan();
+  $("#scanDlg").close();
+  navigator.vibrate && navigator.vibrate(60);
+  $("#q").value = c;
+  runSearch(c);
+  return true;
+}
+async function startScan() {
+  const msg = $("#scanMsg"), video = $("#scanVideo");
+  $("#scanDlg").showModal();
+  msg.textContent = "Spúšťam fotoaparát…";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = "Tento prehliadač nepustí fotoaparát. Odfoť kód tlačidlom nižšie, alebo prepíš ISBN do vyhľadávania.";
+    return;
+  }
+  try {
+    const det = await getDetector();
+    if (det) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      video.srcObject = stream; await video.play();
+      msg.textContent = "Namier fotoaparát na čiarový kód na zadnej strane knihy.";
+      scanLoop = setInterval(async () => {
+        if (video.readyState < 2) return;
+        try { const r = await det.detect(video); if (r[0]) onCode(r[0].rawValue); } catch {}
+      }, 220);
+    } else {
+      const ZX = await ensureZX();
+      const hints = new Map([[ZX.DecodeHintType.POSSIBLE_FORMATS, [ZX.BarcodeFormat.EAN_13, ZX.BarcodeFormat.EAN_8, ZX.BarcodeFormat.UPC_A]]]);
+      zxReader = new ZX.BrowserMultiFormatReader(hints);
+      msg.textContent = "Namier fotoaparát na čiarový kód na zadnej strane knihy.";
+      await zxReader.decodeFromConstraints({ video: { facingMode: { ideal: "environment" } } }, video, (res) => { if (res) onCode(res.getText()); });
+      stream = video.srcObject;
+    }
+  } catch (e) {
+    console.error(e);
+    msg.textContent = e && e.name === "NotAllowedError" ? "Fotoaparát nie je povolený. Povoľ ho v prehliadači, alebo odfoť kód tlačidlom nižšie." : "Fotoaparát sa nepodarilo spustiť. Odfoť kód tlačidlom nižšie, alebo prepíš ISBN do vyhľadávania.";
+  }
+}
+$("#scanBtn").onclick = startScan;
+$("#scanDlg").addEventListener("close", stopScan);
+$("#scanFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const msg = $("#scanMsg");
+  msg.textContent = "Hľadám kód na fotke…";
+  try {
+    const det = await getDetector();
+    if (det) {
+      const bmp = await createImageBitmap(file);
+      const r = await det.detect(bmp);
+      if (r[0]) { onCode(r[0].rawValue); return; }
+    }
+    const ZX = await ensureZX();
+    const reader = new ZX.BrowserMultiFormatReader();
+    const url = URL.createObjectURL(file);
+    const res = await reader.decodeFromImageUrl(url);
+    URL.revokeObjectURL(url);
+    onCode(res.getText());
+  } catch {
+    msg.textContent = "Na fotke som kód nenašla. Skús ostrejšiu fotku zblízka, alebo prepíš číslo pod čiarovým kódom.";
+  }
+  e.target.value = "";
+});
+
+/* ---------- book detail ---------- */
+let openId = null;
+function openBook(id, focusSel) {
+  const b = book(id); if (!b) return;
+  openId = id;
+  const d = $("#bookDlg");
+  d.innerHTML = detailHTML(b);
+  bindDetail(b);
+  if (!d.open) d.showModal();
+  if (focusSel) { const t = $(focusSel, d); t && (t.scrollIntoView({ block: "center" }), t.focus({ preventScroll: true })); }
+}
+function detailHTML(b) {
+  const p = pct(b);
+  return `
+  <form method="dialog" class="sheet-head"><h2 id="bookTitle" class="sr">${esc(b.title)}</h2><span class="muted" style="font-weight:600">${SHELVES[b.shelf]}</span><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+  <div class="sheet-body">
+    <div class="detail">
+      <div class="cover-col">${coverHTML(b)}<div class="meta">
+        ${b.pages ? `<span class="chip">${nStran(b.pages)}</span>` : ""}${b.year ? `<span class="chip">${esc(b.year)}</span>` : ""}${b.isbn ? `<span class="chip">ISBN ${esc(b.isbn)}</span>` : ""}
+      </div></div>
+      <div>
+        <h2 aria-hidden="true">${esc(b.title)}</h2>
+        <div class="by">${esc(b.authors.join(", ") || "Neznámy autor")}</div>
+
+        <div class="seg" role="group" aria-label="Polička">
+          ${["want", "reading", "read"].map((k) => `<button type="button" data-setshelf="${k}" aria-pressed="${b.shelf === k}">${SHELVES[k]}</button>`).join("")}
+        </div>
+
+        ${b.shelf === "reading" ? `<div class="block">
+          <h3>Pokrok</h3>
+          ${b.pages ? `<div class="bar"><i style="width:${p}%"></i></div><div class="prog-label"><span>Strana ${b.currentPage || 0} z ${b.pages}</span><b>${p} %</b></div>` : ""}
+          <div class="row" style="margin-top:10px"><button class="btn" data-progress="${b.id}">Zapísať pokrok</button><button class="btn ghost" data-finish="${b.id}">Dočítala som</button></div>
+        </div>` : ""}
+
+        <div class="block grid2">
+          <label>Začala som čítať<input type="date" id="dStart" value="${esc(b.startDate)}" max="${today()}"></label>
+          <label>Dočítala som<input type="date" id="dEnd" value="${esc(b.endDate)}" max="${today()}" ${b.shelf === "read" ? "" : "disabled"}></label>
+          ${!b.pages ? `<label>Počet strán<input type="number" id="dPages" min="1" inputmode="numeric" placeholder="napr. 320"></label>` : ""}
+        </div>
+        <p class="hint" id="dateErr" role="alert"></p>
+
+        ${b.shelf === "read" ? `<div class="block" id="rateBlock">
+          <h3>Moje hodnotenie</h3>
+          <div class="row"><div class="stars" role="radiogroup" aria-label="Hodnotenie hviezdičkami">
+            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="${b.rating === n}" tabindex="${(b.rating || 1) === n ? 0 : -1}" aria-label="${n} z 5 – ${RATING_WORDS[n]}" data-rate="${n}" class="${n <= b.rating ? "on" : ""}">${STAR}</button>`).join("")}
+          </div><span class="stars-label" id="rateWord">${b.rating ? RATING_WORDS[b.rating] : "Klikni na hviezdičku"}</span></div>
+          <label style="margin-top:14px">Moja recenzia<textarea id="review" placeholder="Čo sa ti páčilo? Čo nie? Komu by si ju odporučila?">${esc(b.review)}</textarea></label>
+          <p class="hint" id="revSaved" aria-live="polite"></p>
+        </div>` : ""}
+
+        <div class="block">
+          <h3>Citáty <span class="muted" style="font:500 14px var(--font-body)">${(b.quotes || []).length || ""}</span></h3>
+          <form id="qForm" class="grid2" style="grid-template-columns:minmax(0,1fr)">
+            <label class="sr" for="qText">Citát</label>
+            <textarea id="qText" placeholder="Veta, ktorá ťa zaujala…" style="min-height:80px" required></textarea>
+            <div class="row"><label class="sr" for="qPage">Strana</label><input id="qPage" type="number" min="1" inputmode="numeric" placeholder="Strana" style="width:120px"><button class="btn small">Uložiť citát</button></div>
+          </form>
+          <div class="quotes">${(b.quotes || []).map((q) => `<figure class="quote" style="margin:0"><p>${esc(q.text)}</p><figcaption class="q-meta"><span>${q.page ? "s. " + esc(q.page) : ""}</span><span><button class="btn quiet small" data-copy="${esc(q.text)}">Kopírovať</button><button class="btn quiet small" data-delq="${q.id}" aria-label="Zmazať citát">Zmazať</button></span></figcaption></figure>`).join("")}</div>
+        </div>
+
+        <div class="block row" style="justify-content:space-between">
+          <span class="hint">Pridané ${fmtD(ymd(new Date(b.addedAt)))}</span>
+          <button class="btn danger small" data-delbook="${b.id}">Odstrániť knihu</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function bindDetail(b) {
+  const d = $("#bookDlg");
+  const err = $("#dateErr", d);
+  const s = $("#dStart", d), e = $("#dEnd", d);
+  const checkDates = () => {
+    if (s.value && e.value && e.value < s.value) { err.textContent = "Dátum dočítania nemôže byť skôr ako začiatok."; return false; }
+    err.textContent = ""; return true;
+  };
+  s.onchange = () => { if (checkDates()) { b.startDate = s.value; save(); render(); } };
+  e.onchange = () => { if (checkDates()) { b.endDate = e.value; save(); render(); } };
+  const pg = $("#dPages", d);
+  if (pg) pg.onchange = () => { b.pages = Math.max(0, +pg.value || 0); save(); openBook(b.id); render(); };
+  const stars = $$("[data-rate]", d);
+  const setRate = (n) => {
+    b.rating = b.rating === n ? 0 : n; save();
+    stars.forEach((x, i) => { x.classList.toggle("on", i < b.rating); x.setAttribute("aria-checked", String(i + 1 === b.rating)); x.tabIndex = (b.rating || 1) === i + 1 ? 0 : -1; });
+    $("#rateWord", d).textContent = b.rating ? RATING_WORDS[b.rating] : "Klikni na hviezdičku";
+    render();
+  };
+  stars.forEach((x) => {
+    x.onclick = () => setRate(+x.dataset.rate);
+    x.onkeydown = (ev) => {
+      const i = +x.dataset.rate;
+      const n = ev.key === "ArrowRight" || ev.key === "ArrowUp" ? Math.min(5, i + 1) : ev.key === "ArrowLeft" || ev.key === "ArrowDown" ? Math.max(1, i - 1) : 0;
+      if (n) { ev.preventDefault(); b.rating = 0; setRate(n); stars[n - 1].focus(); }
+    };
+  });
+  const rev = $("#review", d);
+  if (rev) { let t; rev.oninput = () => { clearTimeout(t); $("#revSaved", d).textContent = "Ukladám…"; t = setTimeout(() => { b.review = rev.value; save(); $("#revSaved", d).textContent = "Uložené"; }, 500); }; }
+  $("#qForm", d).onsubmit = (ev) => {
+    ev.preventDefault();
+    const text = $("#qText", d).value.trim(); if (!text) return;
+    b.quotes = b.quotes || [];
+    b.quotes.unshift({ id: uid(), text, page: $("#qPage", d).value || "", at: Date.now() });
+    save(); openBook(b.id, "#qText"); render(); toast("Citát uložený.");
+  };
+}
+
+/* ---------- progress mini-dialog ---------- */
+function openProgress(id) {
+  const b = book(id); if (!b) return;
+  const d = $("#miniDlg");
+  const max = b.pages || 9999;
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>Kde si skončila?</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="progForm">
+      <p class="muted" style="margin-bottom:14px">${esc(b.title)}</p>
+      <label>Strana${b.pages ? ` (z ${b.pages})` : ""}<input id="pgIn" type="number" min="0" max="${max}" inputmode="numeric" value="${b.currentPage || 0}"></label>
+      ${b.pages ? `<input id="pgRange" type="range" min="0" max="${b.pages}" value="${b.currentPage || 0}" aria-label="Posuvník strany" style="width:100%;margin:16px 0 4px;accent-color:var(--accent);min-height:32px">` : ""}
+      <div class="row" style="margin:10px 0 18px">${[10, 25, 50].map((n) => `<button type="button" class="btn ghost small" data-plus="${n}">+${n}</button>`).join("")}</div>
+      <button class="btn" style="width:100%">Uložiť</button>
+      <p class="hint">Uložením sa dnešok počíta do tvojho streaku.</p>
+    </form>`;
+  const inp = $("#pgIn", d), rng = $("#pgRange", d);
+  if (rng) { rng.oninput = () => (inp.value = rng.value); inp.oninput = () => (rng.value = inp.value); }
+  $$("[data-plus]", d).forEach((x) => (x.onclick = () => { inp.value = Math.min(max, (+inp.value || 0) + +x.dataset.plus); if (rng) rng.value = inp.value; }));
+  $("#progForm", d).onsubmit = (e) => {
+    e.preventDefault();
+    const before = streaks().readToday;
+    const p = Math.max(0, Math.min(max, Math.round(+inp.value || 0)));
+    b.currentPage = p;
+    logDay(b, p);
+    save(); d.close();
+    if (b.pages && p >= b.pages) { finishBook(b.id); return; }
+    render(); if ($("#bookDlg").open && openId === b.id) openBook(b.id);
+    const st = streaks();
+    toast(!before ? `Super! Streak: ${nDni(st.cur)} v rade.` : "Pokrok uložený.");
+  };
+  d.showModal(); inp.select();
+}
+function finishBook(id) {
+  const b = book(id); if (!b) return;
+  setShelf(b, "read");
+  render();
+  openBook(id, "#rateBlock [data-rate]");
+  toast(`Dočítané! Ako sa ti „${b.title}“ páčila?`);
+}
+
+/* ---------- settings ---------- */
+function openSettings() {
+  const d = $("#setDlg"), s = state.settings;
+  const cloud = store === CloudStore;
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2 id="setTitle">Nastavenia</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body">
+      <h3>Téma podľa žánru</h3>
+      ${themeCards(s.genre)}
+      ${s.genre === "neutral" ? `<label style="margin-top:14px">Svetlý alebo tmavý režim<select id="modeSel">
+        <option value="auto" ${s.mode === "auto" ? "selected" : ""}>Podľa zariadenia</option><option value="light" ${s.mode === "light" ? "selected" : ""}>Svetlý</option><option value="dark" ${s.mode === "dark" ? "selected" : ""}>Tmavý</option></select></label>` : ""}
+      <label class="switch" style="margin-top:12px"><span>Animácie (draky, ruže, netopiere…)<br><small class="muted" style="font-weight:400">Ak ťa pohyb ruší, vypni ich. Rešpektujem aj nastavenie zariadenia „obmedziť pohyb“.</small></span><input type="checkbox" id="animSw" ${s.calm ? "" : "checked"}></label>
+      <div class="grid2 block">
+        <label>Meno<input id="nmIn" value="${esc(s.name)}" autocomplete="given-name"></label>
+        <label>Ročný cieľ (počet kníh)<input id="goalIn" type="number" min="1" max="500" inputmode="numeric" value="${s.goal}"></label>
+      </div>
+      <div class="block card">
+        <h3>Účet</h3>
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>`
+          : `<p class="muted">Knihy sa teraz ukladajú iba v tomto prehliadači. Prihlasovanie (aby si mala knihy aj v mobile a mohli ho používať kamošky) zapneš podľa návodu v súbore README.</p>`}
+      </div>
+      <div class="block card">
+        <h3>Záloha</h3>
+        <p class="muted">Ulož si všetky knihy do súboru, alebo ich obnov zo zálohy.</p>
+        <div class="row"><button class="btn ghost" id="expBtn">Stiahnuť zálohu</button><button class="btn ghost" id="copyBtn">Kopírovať ako text</button>
+        <label class="btn ghost">Obnoviť zo zálohy<input type="file" accept="application/json,.json" id="impIn" class="sr"></label></div>
+      </div>
+    </div>`;
+  $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; save(); applyTheme(); openSettings(); render(); }));
+  const ms = $("#modeSel", d); if (ms) ms.onchange = () => { s.mode = ms.value; save(); applyTheme(); };
+  $("#animSw", d).onchange = (e) => { s.calm = !e.target.checked; save(); applyTheme(); };
+  $("#nmIn", d).onchange = (e) => { s.name = e.target.value.trim(); save(); render(); };
+  $("#goalIn", d).onchange = (e) => { s.goal = Math.max(1, +e.target.value || 1); save(); render(); };
+  const lo = $("#logoutBtn", d); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const json = () => JSON.stringify({ app: "zalozka", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
+  $("#expBtn", d).onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json()], { type: "application/json" }));
+    a.download = `zalozka-zaloha-${today()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $("#copyBtn", d).onclick = async () => { try { await navigator.clipboard.writeText(json()); toast("Záloha skopírovaná."); } catch { toast("Kopírovanie nepovolené."); } };
+  $("#impIn", d).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.books)) throw 0;
+      const prev = JSON.parse(JSON.stringify(state));
+      state.books = data.books; state.settings = { ...state.settings, ...(data.settings || {}) };
+      save(); applyTheme(); render(); d.close();
+      toast(`Obnovených ${nKnih(state.books.length)}.`, { label: "Späť", fn: () => { state = prev; save(); applyTheme(); render(); } });
+    } catch { toast("Tento súbor nie je záloha zo Záložky."); }
+  };
+  if (!d.open) d.showModal();
+}
+
+/* ---------- auth screen ---------- */
+function renderAuth(mode = "login", note = "") {
+  document.body.classList.add("bare");
+  $("#main").innerHTML = `
+    <section class="auth">
+      <div class="card">
+        <h1>${mode === "login" ? "Vitaj späť" : mode === "signup" ? "Nový účet" : "Zabudnuté heslo"}</h1>
+        <p class="muted">${mode === "reset" ? "Pošlem ti e-mail s odkazom na nové heslo." : "Tvoje knihy budú v bezpečí a uvidíš ich na každom zariadení."}</p>
+        <form id="authForm" class="grid2" style="grid-template-columns:minmax(0,1fr)">
+          <label>E-mail<input type="email" name="email" autocomplete="email" required></label>
+          ${mode !== "reset" ? `<label>Heslo<input type="password" name="pw" autocomplete="${mode === "login" ? "current-password" : "new-password"}" minlength="6" required></label>` : ""}
+          <button class="btn">${mode === "login" ? "Prihlásiť sa" : mode === "signup" ? "Vytvoriť účet" : "Poslať odkaz"}</button>
+          <p class="hint" role="alert" id="authMsg">${esc(note)}</p>
+        </form>
+        <div class="row" style="justify-content:space-between;margin-top:8px">
+          ${mode === "login" ? `<button class="btn quiet small" data-auth="signup">Nemám účet</button><button class="btn quiet small" data-auth="reset">Zabudla som heslo</button>` : `<button class="btn quiet small" data-auth="login">Späť na prihlásenie</button>`}
+        </div>
+      </div>
+    </section>`;
+  $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));
+  $("#authForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), msg = $("#authMsg"), btn = e.target.querySelector("button");
+    const email = String(f.get("email")).trim(), password = String(f.get("pw") || "");
+    btn.disabled = true; msg.textContent = "Chvíľku…";
+    try {
+      if (mode === "login") {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      } else if (mode === "signup") {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split("#")[0] } });
+        if (error) throw error;
+        if (!data.session) { renderAuth("login", "Skontroluj e-mail a potvrď účet. Potom sa prihlás."); return; }
+      } else {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] });
+        if (error) throw error;
+        renderAuth("login", "E-mail s odkazom je na ceste.");
+        return;
+      }
+    } catch (err) {
+      const m = String(err.message || err);
+      msg.textContent = /Invalid login/i.test(m) ? "Nesprávny e-mail alebo heslo." : /registered/i.test(m) ? "Tento e-mail už má účet. Prihlás sa." : /confirm/i.test(m) ? "Najprv potvrď e-mail (odkaz ti prišiel do schránky)." : "Niečo sa pokazilo: " + m;
+      btn.disabled = false;
+    }
+  };
+}
+
+/* ---------- global events ---------- */
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("button, a"); if (!t) return;
+  const ds = t.dataset;
+  if (ds.open) { e.preventDefault(); $("#addDlg").open && $("#addDlg").close(); openBook(ds.open); }
+  else if (ds.progress) openProgress(ds.progress);
+  else if (ds.finish) finishBook(ds.finish);
+  else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
+  else if (ds.shelftab) { libShelf = ds.shelftab; renderLibrary(); $(`[data-shelftab="${libShelf}"]`).focus(); }
+  else if (ds.shelf && t.tagName === "A") { libShelf = ds.shelf; }
+  else if (ds.setshelf) { const b = book(openId); setShelf(b, ds.setshelf); render(); openBook(b.id, ds.setshelf === "read" ? "#rateBlock [data-rate]" : null); }
+  else if (ds.copy) { try { await navigator.clipboard.writeText(ds.copy); toast("Skopírované."); } catch { toast("Kopírovanie nepovolené."); } }
+  else if (ds.delq) { const b = book(openId); const i = b.quotes.findIndex((q) => q.id === ds.delq); const [q] = b.quotes.splice(i, 1); save(); openBook(b.id); render(); toast("Citát zmazaný.", { label: "Späť", fn: () => { b.quotes.splice(i, 0, q); save(); openBook(b.id); render(); } }); }
+  else if (ds.delbook) {
+    const i = state.books.findIndex((b) => b.id === ds.delbook); const [b] = state.books.splice(i, 1);
+    save(); $("#bookDlg").close(); render();
+    toast(`„${b.title}“ odstránená.`, { label: "Späť", fn: () => { state.books.splice(i, 0, b); save(); render(); } });
+  }
+  else if (ds.act === "add") openAdd();
+  else if (ds.act === "goal") { openSettings(); setTimeout(() => $("#goalIn").focus(), 50); }
+  else if (ds.genre && t.closest("#onb")) { state.settings.genre = ds.genre; applyTheme(); $$("#onb .theme-card").forEach((c) => c.setAttribute("aria-pressed", String(c === t))); }
+});
+$("#addBtn").onclick = () => openAdd();
+$("#settingsBtn").onclick = openSettings;
+// close dialogs by clicking the backdrop
+$$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+// keyboard shortcut: "/" opens search
+addEventListener("keydown", (e) => {
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("dialog[open]") && state.settings.onboarded) { e.preventDefault(); openAdd(); }
+});
+
+/* ---------- boot ---------- */
+async function boot() {
+  const local = await LocalStore.load();
+  if (sb) {
+    const { data } = await sb.auth.getSession();
+    user = data.session && data.session.user;
+    sb.auth.onAuthStateChange((ev, session) => {
+      const had = !!user; user = session && session.user;
+      if (ev === "PASSWORD_RECOVERY") { setNewPassword(); return; }
+      if (!had && user) startCloud(local);
+    });
+    if (!user) { applyTheme(); renderAuth(); return; }
+    return startCloud(local);
+  }
+  state = { ...defaults(), ...(local || {}), settings: { ...defaults().settings, ...((local || {}).settings || {}) } };
+  applyTheme(); render();
+}
+let cloudStarted = false;
+async function startCloud(local) {
+  if (cloudStarted) return; cloudStarted = true;
+  store = CloudStore;
+  $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
+  try {
+    let remote = await CloudStore.load();
+    if (!remote) {
+      remote = local && local.books && local.books.length ? local : defaults();
+      await CloudStore.save(remote);
+      if (local && local.books && local.books.length) toast("Knihy z tohto prehliadača som presunula do tvojho účtu.");
+    }
+    state = { ...defaults(), ...remote, settings: { ...defaults().settings, ...(remote.settings || {}) } };
+  } catch (e) {
+    console.error(e);
+    toast("Nepodarilo sa načítať knihy z účtu. Skontroluj internet.");
+    state = { ...defaults(), ...(local || {}) };
+  }
+  applyTheme(); render();
+}
+function setNewPassword() {
+  const d = $("#miniDlg");
+  d.innerHTML = `<form method="dialog" class="sheet-head"><h2>Nové heslo</h2></form><form class="sheet-body" id="npForm"><label>Nové heslo<input type="password" id="npIn" minlength="6" autocomplete="new-password" required></label><button class="btn" style="margin-top:14px;width:100%">Uložiť heslo</button></form>`;
+  $("#npForm", d).onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $("#npIn", d).value }); d.close(); toast(error ? "Heslo sa nepodarilo zmeniť." : "Heslo zmenené."); };
+  d.showModal();
+}
+boot();
+}
