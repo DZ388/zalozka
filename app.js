@@ -834,7 +834,7 @@ function renderAuth(mode = "login", note = "") {
       }
     } catch (err) {
       const m = String(err.message || err);
-      msg.textContent = /Invalid login/i.test(m) ? "Nesprávny e-mail alebo heslo." : /registered/i.test(m) ? "Tento e-mail už má účet. Prihlás sa." : /confirm/i.test(m) ? "Najprv potvrď e-mail (odkaz ti prišiel do schránky)." : "Niečo sa pokazilo: " + m;
+      msg.textContent = /Invalid login/i.test(m) ? "Nesprávny e-mail alebo heslo." : /registered/i.test(m) ? "Tento e-mail už má účet. Prihlás sa." : /confirm/i.test(m) ? "Najprv potvrď e-mail (odkaz ti prišiel do schránky)." : /fetch|network/i.test(m) ? "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús znova." : /rate limit/i.test(m) ? "Priveľa pokusov naraz. Skús to o chvíľu." : "Niečo sa pokazilo: " + m;
       btn.disabled = false;
     }
   };
