@@ -14,3 +14,6 @@ create policy "own data - select" on public.reading_data for select using (auth.
 create policy "own data - insert" on public.reading_data for insert with check (auth.uid() = user_id);
 create policy "own data - update" on public.reading_data for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own data - delete" on public.reading_data for delete using (auth.uid() = user_id);
+
+-- Prístup pre prihlásené používateľky (nové Supabase projekty ho samy nedávajú).
+grant select, insert, update, delete on public.reading_data to authenticated;

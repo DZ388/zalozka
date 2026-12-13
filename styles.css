@@ -65,6 +65,20 @@ html[data-genre=horror]{
   --star:#d0201a; --radius:10px; --shadow:0 0 0 1px rgba(208,32,26,.12),0 14px 40px rgba(0,0,0,.6);
 }
 
+/* Dark romance – black velvet, wine, candle gold */
+html[data-genre=darkromance]{
+  color-scheme:dark;
+  --font-head:"Cormorant Garamond",Georgia,serif;
+  --bg:#0d0709; --bg-grad:radial-gradient(900px 600px at 85% -10%,#3b0a1a 0%,transparent 60%),radial-gradient(800px 500px at 0% 110%,#2a0712 0%,transparent 60%),linear-gradient(180deg,#0d0709,#140a0d);
+  --surface:rgba(30,14,19,.84); --surface-2:#2a141b; --ink:#f4e8ea; --muted:#c9a9b1;
+  --accent:#c8163f; --accent-ink:#fff; --brand:#e7c27d; --line:#45222c;
+  --star:#e7c27d; --radius:16px; --shadow:0 0 0 1px rgba(200,22,63,.12),0 16px 44px rgba(0,0,0,.6);
+}
+html[data-genre=darkromance] h1,html[data-genre=darkromance] h2{font-weight:600;font-style:italic;letter-spacing:.01em}
+html[data-genre=darkromance] .brand span{font-family:"Pinyon Script",cursive;font-weight:400;font-size:30px;color:var(--brand)}
+html[data-genre=darkromance] dialog.sheet{background:#160b0f}
+html[data-genre=darkromance] .toast button{color:#c8163f}
+
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:var(--bg-grad),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 var(--font-body);overflow-x:clip;padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px)}
@@ -313,25 +327,24 @@ html[data-genre=fantasy] .toast button,html[data-genre=horror] .toast button{col
 /* Fantasy: stars, dragons, embers */
 .star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:twinkle 3s ease-in-out infinite}
 @keyframes twinkle{0%,100%{opacity:.2}50%{opacity:1}}
-.dragon{position:absolute;left:0;top:0;width:300px;height:132px;animation:fly linear infinite;filter:drop-shadow(0 0 10px rgba(255,140,60,.25))}
-.dragon .wing-a{transform-origin:112px 66px;animation:flapA .8s ease-in-out infinite}
-.dragon .wing-b{transform-origin:118px 68px;animation:flapB .8s ease-in-out infinite}
-.dragon .tail{transform-origin:60px 78px;animation:tail 1.6s ease-in-out infinite}
-@keyframes flapA{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(14deg) scaleY(.35)}}
-@keyframes flapB{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(-10deg) scaleY(.45)}}
+.dragon{position:absolute;left:0;top:0;width:360px;height:180px;animation:fly linear infinite;filter:drop-shadow(0 0 10px rgba(255,140,60,.25))}
+.dragon .wing-a{transform-origin:215px 102px;animation:flapA .8s ease-in-out infinite}
+.dragon .wing-b{transform-origin:228px 102px;animation:flapB .8s ease-in-out infinite}
+@keyframes flapA{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(10deg) scaleY(.3)}}
+@keyframes flapB{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(-6deg) scaleY(-.55)}}
 @keyframes tail{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
 @keyframes fly{
-  0%{transform:translate(-260px,var(--y0)) scale(var(--s))}
+  0%{transform:translate(-380px,var(--y0)) scale(var(--s))}
   25%{transform:translate(25vw,calc(var(--y0) - 50px)) scale(var(--s))}
   50%{transform:translate(50vw,calc(var(--y0) + 20px)) scale(var(--s))}
   75%{transform:translate(75vw,calc(var(--y0) - 40px)) scale(var(--s))}
-  100%{transform:translate(calc(100vw + 260px),var(--y0)) scale(var(--s))}
+  100%{transform:translate(calc(100vw + 380px),var(--y0)) scale(var(--s))}
 }
-.fire{opacity:0;transform-origin:212px 55px;animation:breath 7s ease-in infinite}
+.fire{opacity:0;transform-origin:345px 74px;animation:breath 7s ease-in infinite}
 @keyframes breath{0%,78%,100%{opacity:0;transform:scaleX(.2)}84%{opacity:1;transform:scaleX(1)}92%{opacity:.8;transform:scaleX(1.15)}}
 .ember{position:absolute;bottom:-10px;width:5px;height:5px;border-radius:50%;background:radial-gradient(#ffd27a,#ff6a00);box-shadow:0 0 8px #ff8a00;animation:rise linear infinite}
 @keyframes rise{to{transform:translate(var(--dx),-105vh);opacity:0}}
-.moon{position:absolute;right:4vw;bottom:8vh;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7dc,#f3d98a 60%,#c9a24b);box-shadow:0 0 60px rgba(245,196,81,.35);opacity:.85}
+.moon{position:absolute;left:66vw;bottom:24vh;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7dc,#f3d98a 60%,#c9a24b);box-shadow:0 0 60px rgba(245,196,81,.35);opacity:.85}
 
 /* Romance: blooming roses, falling petals, hearts */
 .rose{position:absolute;width:110px;height:110px;opacity:.9}
@@ -373,8 +386,8 @@ html[data-genre=horror] h1{text-shadow:0 0 18px rgba(208,32,26,.35)}
 @keyframes burst{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1) rotate(var(--r));opacity:0}}
 .confetti{position:absolute;top:-20px;width:10px;height:14px;animation:confetti 2.6s ease-in forwards}
 @keyframes confetti{to{transform:translate(var(--dx),110vh) rotate(720deg)}}
-.big-dragon{position:absolute;top:30%;left:-420px;width:420px;animation:bigFly 3.4s ease-in-out forwards}
-@keyframes bigFly{to{transform:translateX(calc(100vw + 840px))}}
+.big-dragon{position:absolute;top:28%;left:-520px;width:520px;animation:bigFly 3.4s ease-in-out forwards}
+@keyframes bigFly{to{transform:translateX(calc(100vw + 1040px))}}
 .big-rose{position:absolute;left:50%;top:50%;width:min(60vw,320px);transform:translate(-50%,-50%);animation:fadeAway 3.2s ease forwards}
 @keyframes fadeAway{0%,70%{opacity:1}100%{opacity:0}}
 .case-closed{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-10deg) scale(3);opacity:0;border:6px solid #a8261d;color:#a8261d;font:700 clamp(28px,6vw,54px) "Special Elite",monospace;padding:10px 26px;background:rgba(247,240,223,.85);animation:stamp 2.8s ease forwards}
@@ -385,10 +398,96 @@ html[data-genre=horror] h1{text-shadow:0 0 18px rgba(208,32,26,.35)}
 /* Reduced motion: respect the OS setting and the in-app switch */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-  #scene .dragon,#scene .bat,#scene .ember,#scene .petal,#scene .heart,#scene .lens,#scene .fog,#scene .flicker,#scene .eyes,#scene .dust{display:none}
+  #scene .dragon,#scene .phoenix,#scene .unicorn,#scene .shoot,#scene .drip,#scene .bat,#scene .ember,#scene .petal,#scene .heart,#scene .lens,#scene .fog,#scene .flicker,#scene .eyes,#scene .dust{display:none}
 }
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-html.calm #scene .dragon,html.calm #scene .bat,html.calm #scene .ember,html.calm #scene .petal,html.calm #scene .heart,html.calm #scene .lens,html.calm #scene .fog,html.calm #scene .flicker,html.calm #scene .eyes,html.calm #scene .dust,html.calm #celebrate{display:none}
+html.calm #scene .dragon,html.calm #scene .phoenix,html.calm #scene .unicorn,html.calm #scene .shoot,html.calm #scene .drip,html.calm #scene .bat,html.calm #scene .ember,html.calm #scene .petal,html.calm #scene .heart,html.calm #scene .lens,html.calm #scene .fog,html.calm #scene .flicker,html.calm #scene .eyes,html.calm #scene .dust,html.calm #celebrate{display:none}
 html[data-genre=horror] .topbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='18' viewBox='0 0 160 18'%3E%3Cpath fill='%238f1410' d='M0 0h160v3c-6 0-7 4-9 4s-2-4-8-4-5 11-8 11-3-11-9-11-5 5-8 5-4-5-11-5-4 14-7 14-3-14-9-14-5 6-8 6-4-6-10-6-5 9-8 9-3-9-9-9-6 4-9 4-4-4-10-4-4 7-7 7S9 3 0 3z'/%3E%3C/svg%3E") repeat-x;opacity:.85}
 html[data-genre=horror] .bat{width:84px;height:42px}
-@media (max-width:600px){.moon{width:70px;height:70px;right:-18px;bottom:auto;top:84px;opacity:.6}}
+@media (max-width:600px){.moon{width:80px;height:80px;left:62vw;bottom:14vh;opacity:.7}}
+
+/* ===== v2 scenes ===== */
+/* Fantasy */
+.castle{position:absolute;left:0;right:0;bottom:0;height:34vh;min-height:180px;opacity:.95}
+.castle svg{width:100%;height:100%}
+.castle .win{animation:winGlow 4s ease-in-out infinite}
+@keyframes winGlow{0%,100%{opacity:.95}45%{opacity:.55}50%{opacity:1}}
+.castle .flagcloth{transform-box:fill-box;transform-origin:0 50%;animation:flag 1.2s ease-in-out infinite alternate}
+@keyframes flag{to{transform:scaleX(.7) skewY(8deg)}}
+.shoot{position:absolute;width:120px;height:2px;background:linear-gradient(90deg,#fff,transparent);border-radius:2px;transform:rotate(-20deg);opacity:0;animation:shoot 14s linear infinite}
+@keyframes shoot{0%,92%{opacity:0;translate:0 0}93%{opacity:1}100%{opacity:0;translate:-300px 110px}}
+.phoenix{position:absolute;left:0;top:0;width:220px;height:90px;animation:phx 34s linear infinite;filter:drop-shadow(0 0 12px rgba(255,120,0,.6))}
+.phoenix .pwing{transform-box:fill-box;transform-origin:100% 100%;animation:flapA .6s ease-in-out infinite}
+@keyframes phx{0%,55%{transform:translate(-240px,var(--y0))}100%{transform:translate(calc(100vw + 240px),calc(var(--y0) - 120px))}}
+.unicorn{position:absolute;left:0;bottom:7vh;width:120px;height:86px;animation:gallop 28s linear infinite;filter:drop-shadow(0 0 14px rgba(200,170,255,.7))}
+@keyframes gallop{0%,40%{transform:translateX(-160px)}100%{transform:translateX(calc(100vw + 160px))}}
+.unicorn svg{animation:bob .4s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-5px)}}
+.unicorn .leg{transform-box:fill-box;transform-origin:50% 0}
+.unicorn .l1,.unicorn .l4{animation:legA .4s ease-in-out infinite alternate}
+.unicorn .l2,.unicorn .l3{animation:legA .4s ease-in-out infinite alternate-reverse}
+@keyframes legA{from{transform:rotate(28deg)}to{transform:rotate(-28deg)}}
+.unicorn .utail{transform-box:fill-box;transform-origin:100% 0;animation:tailw .4s ease-in-out infinite alternate}
+@keyframes tailw{to{transform:rotate(12deg)}}
+.fairy{position:absolute;left:0;top:0;width:40px;height:40px;filter:drop-shadow(0 0 8px #fff);offset-rotate:0deg;animation:wander linear infinite alternate}
+.fairy svg{width:100%;height:100%;animation:twinkle 1.6s ease-in-out infinite}
+.fairy .fwing{transform-box:fill-box;transform-origin:50% 100%;animation:fw .12s linear infinite alternate}
+@keyframes fw{to{transform:scaleY(.4)}}
+@keyframes wander{from{offset-distance:0%}to{offset-distance:100%}}
+@media (max-width:600px){.castle{height:22vh;min-height:120px;opacity:.7}.unicorn{width:84px;height:60px;bottom:4vh}}
+
+/* Romance + dark romance */
+.petal.dark{background:radial-gradient(ellipse at 30% 30%,#a3122f,#3d0612)}
+.dr-moon{position:absolute;right:8vw;top:12vh;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f1dcdc,#b98a90 60%,#5a2a33);box-shadow:0 0 80px rgba(200,22,63,.35);opacity:.55}
+.vine-wrap{position:absolute;bottom:0;width:min(30vw,260px);height:min(64vh,420px)}
+.vine-wrap.left{left:0}.vine-wrap.right{right:0}
+.vine-wrap svg{width:100%;height:100%;overflow:visible}
+.vine{stroke-dasharray:900;stroke-dashoffset:900;animation:grow 4s ease-out forwards}
+@keyframes grow{to{stroke-dashoffset:0}}
+.vine-wrap .thorns,.vine-wrap .leafs{opacity:0;animation:fadeIn 1s 2.5s ease forwards}
+@keyframes fadeIn{to{opacity:1}}
+.candle{position:absolute;bottom:2vh;width:46px;height:122px}
+.candle.c1{left:max(16px,22vw)}.candle.c2{right:max(16px,24vw);transform:scale(.8);transform-origin:bottom}
+.candle .flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick2 .15s ease-in-out infinite alternate}
+.candle .glow{animation:glow 2.4s ease-in-out infinite alternate}
+@keyframes flick2{from{transform:scale(1,1) skewX(-2deg)}to{transform:scale(.92,1.08) skewX(3deg)}}
+@keyframes glow{to{opacity:.6}}
+.lace{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+.petalc{background:radial-gradient(ellipse at 30% 30%,#c8163f,#3d0612);border-radius:80% 0 80% 0}
+
+/* Detective */
+.blinds{position:absolute;inset:-20%;background:repeating-linear-gradient(-28deg,rgba(42,33,24,0) 0 46px,rgba(42,33,24,.09) 46px 70px);animation:blinds 18s ease-in-out infinite alternate}
+@keyframes blinds{to{transform:translate(40px,20px)}}
+.board{position:absolute;inset:0}
+.board .strings{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
+.pol{position:absolute;width:96px;box-shadow:2px 4px 10px rgba(42,33,24,.35);opacity:.72}
+.pol svg{display:block;width:100%}
+.pol i{position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff6b5c,#a8261d);box-shadow:0 2px 2px rgba(0,0,0,.3)}
+.note{position:absolute;padding:10px 12px;background:#f6e27a;color:#2a2118;font:15px "Special Elite",monospace;box-shadow:2px 3px 8px rgba(42,33,24,.3);opacity:.7}
+@media (max-width:1100px){.pol,.note{opacity:.35}}
+.shoe{position:absolute;width:16px;height:34px;opacity:0;animation:step 9s ease-in-out infinite}
+@keyframes step{0%{opacity:0}8%,40%{opacity:.22}60%,100%{opacity:0}}
+.spot{position:absolute;inset:0;--x:50vw;--y:50vh;background:radial-gradient(circle 160px at var(--x) var(--y),rgba(255,248,220,.35),transparent 70%),radial-gradient(circle 300px at var(--x) var(--y),transparent 30%,rgba(42,33,24,.16) 100%)}
+.lens{animation:none!important}
+
+/* Horror */
+.h-moon{position:absolute;right:10vw;top:10vh;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#efe4d4,#b9a58f 70%);box-shadow:0 0 70px rgba(239,228,212,.25);opacity:.75}
+.tree{position:absolute;right:2vw;bottom:0;width:min(26vw,240px);height:min(52vh,360px)}
+.tree svg{width:100%;height:100%}
+.chalk{position:absolute;left:50%;bottom:3vh;width:min(46vw,340px);margin-left:max(-23vw,-170px);opacity:.18;transform:rotate(-6deg)}
+.tape{position:absolute;height:34px;background:#f2c200;color:#111;font:700 15px/34px "Inter",sans-serif;letter-spacing:.12em;white-space:nowrap;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.5);opacity:.85}
+.tape span{display:inline-block;animation:tapeMove 30s linear infinite}
+@keyframes tapeMove{to{transform:translateX(-50%)}}
+.tape.t1{left:-8vw;bottom:14vh;width:70vw;transform:rotate(-8deg)}
+.tape.t2{right:-10vw;bottom:24vh;width:46vw;transform:rotate(11deg);opacity:.6}
+@media (max-width:600px){.tape.t1{width:120vw;bottom:10vh}}
+.hand{position:absolute;width:60px;opacity:0;animation:handIn 16s ease-in infinite}
+@keyframes handIn{0%,10%{opacity:0}30%,85%{opacity:.4}100%{opacity:0}}
+.ghost{position:absolute;opacity:0;filter:drop-shadow(0 0 18px rgba(240,235,230,.35));animation:haunt ease-in-out infinite}
+.ghost svg{width:100%;display:block}
+.ghost .gbody{transform-box:fill-box;transform-origin:50% 0;animation:sway 3s ease-in-out infinite alternate}
+@keyframes sway{to{transform:skewX(6deg)}}
+@keyframes haunt{0%{opacity:0;transform:translate(0,30px)}20%{opacity:.55}50%{opacity:.35;transform:translate(var(--dx),-30px)}80%{opacity:.5}100%{opacity:0;transform:translate(calc(var(--dx)*-.4),10px)}}
+.drip{position:absolute;top:58px;width:6px;height:14px;border-radius:50% 50% 50% 50%/30% 30% 70% 70%;background:#8f1410;opacity:0;animation:dripFall linear infinite}
+@keyframes dripFall{0%,60%{opacity:0;transform:translateY(0)}62%{opacity:.9}100%{opacity:.6;transform:translateY(100vh)}}
+@media (max-width:600px){.h-moon{width:64px;height:64px;right:-12px;top:auto;bottom:30vh;opacity:.45}.dr-moon{width:80px;height:80px;right:-16px;top:auto;bottom:34vh}}

@@ -23,10 +23,11 @@ const SHELVES = { reading: "Čítam", want: "Chcem si prečítať", read: "Preč
 const RATING_WORDS = ["", "Nič moc", "Dalo sa", "Dobrá", "Veľmi dobrá", "Srdcovka!"];
 const GENRES = {
   neutral: { name: "Neutrálna", sub: "Čistý papier a atrament" },
-  fantasy: { name: "Fantasy", sub: "Draky, mesiac a mágia" },
+  fantasy: { name: "Fantasy", sub: "Draci, hrad, víly a jednorožce" },
   romance: { name: "Romantika", sub: "Ruže a jemná ružová" },
-  detective: { name: "Detektívka", sub: "Lupa, spisy a stopy" },
-  horror: { name: "Horor", sub: "Tma, netopiere a hmla" },
+  darkromance: { name: "Dark romance", sub: "Čierne ruže, tŕne a sviečky" },
+  detective: { name: "Detektívka", sub: "Lupa, nástenka dôkazov a stopy" },
+  horror: { name: "Horor", sub: "Duchovia, hmla a miesto činu" },
 };
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -231,6 +232,7 @@ const TAGLINES = {
   romance: "Ktorý príbeh ti dnes rozbúši srdce?",
   detective: "Stopy vedú k ďalšej kapitole. Pokračujeme vo vyšetrovaní?",
   horror: "Zhasni svetlo… a čítaj ďalej, ak sa odvážiš.",
+  darkromance: "Niektoré lásky bolia. A práve tie sa najlepšie čítajú.",
 };
 
 function renderHome() {
