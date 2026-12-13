@@ -878,8 +878,10 @@ addEventListener("keydown", (e) => {
 async function boot() {
   const local = await LocalStore.load();
   if (sb) {
-    const { data } = await sb.auth.getSession();
-    user = data.session && data.session.user;
+    try {
+      const { data } = await sb.auth.getSession();
+      user = data.session && data.session.user;
+    } catch (e) { console.error(e); user = null; }
     sb.auth.onAuthStateChange((ev, session) => {
       const had = !!user; user = session && session.user;
       if (ev === "PASSWORD_RECOVERY") { setNewPassword(); return; }
@@ -917,5 +919,8 @@ function setNewPassword() {
   $("#npForm", d).onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $("#npIn", d).value }); d.close(); toast(error ? "Heslo sa nepodarilo zmeniť." : "Heslo zmenené."); };
   d.showModal();
 }
-boot();
+boot().catch((e) => {
+  console.error(e);
+  $("#main").innerHTML = '<div class="empty" style="margin-top:10vh"><h3>Appku sa nepodarilo otvoriť</h3><p>Skontroluj internet a skús to znova.</p><button class="btn" onclick="location.reload()">Skúsiť znova</button></div>';
+});
 }
