@@ -143,7 +143,7 @@ let googleDown = false;
 function google(q, lang, signal) {
   const key = (window.ZALOZKA_CONFIG || {}).googleBooksKey;
   const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books${lang ? "&langRestrict=" + lang : ""}${key ? "&key=" + encodeURIComponent(key) : ""}`;
-  return getJSON(url, signal).then((j) => (j.items || []).map(fromGoogle))
+  return getJSON(url, signal).then((j) => (j.items || []).map(fromGoogle).filter((b) => !lang || b.lang === lang))
     .catch((e) => { if (e.name === "AbortError") throw e; googleDown = true; return []; });
 }
 const softOL = (p) => p.catch((e) => { if (e.name === "AbortError") throw e; return []; });
