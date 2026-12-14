@@ -119,41 +119,55 @@ const pct = (b) => (b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b
 const cleanIsbn = (s) => String(s || "").replace(/[^0-9Xx]/g, "").toUpperCase();
 const isIsbn = (s) => { const c = cleanIsbn(s); return (c.length === 13 && /^97[89]/.test(c)) || c.length === 10; };
 
+const LANG = { sk: "SK", cs: "CZ", en: "EN" };
 function fromGoogle(it) {
   const v = it.volumeInfo || {};
   const ids = v.industryIdentifiers || [];
   const isbn = (ids.find((i) => i.type === "ISBN_13") || ids.find((i) => i.type === "ISBN_10") || {}).identifier || "";
   let cover = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || "";
   cover = cover.replace(/^http:/, "https:").replace("&edge=curl", "");
-  return { src: "google", key: "g:" + it.id, title: v.title + (v.subtitle && v.title.length < 30 ? ": " + v.subtitle : ""), authors: v.authors || [], cover, pages: v.pageCount || 0, year: (v.publishedDate || "").slice(0, 4), isbn, categories: v.categories || [] };
+  return { src: "google", key: "g:" + it.id, title: v.title + (v.subtitle && v.title.length < 30 ? ": " + v.subtitle : ""), authors: v.authors || [], cover, pages: v.pageCount || 0, year: (v.publishedDate || "").slice(0, 4), isbn, categories: v.categories || [], lang: (v.language || "").slice(0, 2) };
 }
+const OL_LANG = { slo: "sk", cze: "cs", eng: "en" };
 function fromOL(d) {
-  return { src: "openlibrary", key: "ol:" + d.key, title: d.title, authors: d.author_name || [], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : (d.isbn && d.isbn[0] ? `https://covers.openlibrary.org/b/isbn/${d.isbn[0]}-M.jpg?default=false` : ""), pages: d.number_of_pages_median || 0, year: d.first_publish_year ? String(d.first_publish_year) : "", isbn: (d.isbn || []).find((x) => x.length === 13) || (d.isbn || [])[0] || "", categories: (d.subject || []).slice(0, 3) };
+  const langs = (d.language || []).map((l) => OL_LANG[l] || l);
+  const lang = langs.includes("sk") && langs.length === 1 ? "sk" : langs.includes("cs") && langs.length === 1 ? "cs" : langs.length === 1 ? langs[0] : "";
+  return { src: "openlibrary", key: "ol:" + d.key, title: d.title, authors: d.author_name || [], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : (d.isbn && d.isbn[0] ? `https://covers.openlibrary.org/b/isbn/${d.isbn[0]}-M.jpg?default=false` : ""), pages: d.number_of_pages_median || 0, year: d.first_publish_year ? String(d.first_publish_year) : "", isbn: (d.isbn || []).find((x) => x.length === 13) || (d.isbn || [])[0] || "", categories: (d.subject || []).slice(0, 3), lang };
 }
 async function getJSON(url, signal) {
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
+let googleDown = false;
+function google(q, lang, signal) {
+  const key = (window.ZALOZKA_CONFIG || {}).googleBooksKey;
+  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books${lang ? "&langRestrict=" + lang : ""}${key ? "&key=" + encodeURIComponent(key) : ""}`;
+  return getJSON(url, signal).then((j) => (j.items || []).map(fromGoogle))
+    .catch((e) => { if (e.name === "AbortError") throw e; googleDown = true; return []; });
+}
+const softOL = (p) => p.catch((e) => { if (e.name === "AbortError") throw e; return []; });
+// Slovak first, then Czech, then everything else
 async function searchBooks(q, signal) {
+  googleDown = false;
   const isbn = isIsbn(q) ? cleanIsbn(q) : "";
-  const gq = isbn ? "isbn:" + isbn : q;
-  const g = getJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gq)}&maxResults=15&printType=books`, signal)
-    .then((j) => (j.items || []).map(fromGoogle)).catch((e) => { if (e.name === "AbortError") throw e; return []; });
-  const o = getJSON(`https://openlibrary.org/search.json?${isbn ? "isbn=" + isbn : "q=" + encodeURIComponent(q)}&limit=12&fields=key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject`, signal)
-    .then((j) => (j.docs || []).map(fromOL)).catch((e) => { if (e.name === "AbortError") throw e; return []; });
-  const [gr, or] = await Promise.all([g, o]);
-  // interleave, dedupe by title + first author, fill missing covers/pages from the twin
+  const fields = "key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject,language";
+  const jobs = isbn
+    ? [google("isbn:" + isbn, "", signal), softOL(getJSON(`https://openlibrary.org/search.json?isbn=${isbn}&limit=5&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))]
+    : [google(q, "sk", signal), google(q, "cs", signal), google(q, "", signal),
+       softOL(getJSON(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))];
+  const lists = await Promise.all(jobs);
   const seen = new Map(), out = [];
-  const norm = (b) => (b.title || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + ((b.authors[0] || "").toLowerCase().split(" ").pop() || "");
-  const max = Math.max(gr.length, or.length);
-  for (let i = 0; i < max; i++) for (const b of [gr[i], or[i]]) {
+  const norm = (b) => (b.title || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + ((b.authors[0] || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(" ").pop() || "") + "|" + (b.lang || "");
+  for (const list of lists) for (const b of list) {
     if (!b || !b.title) continue;
     const k = norm(b);
     if (seen.has(k)) { const t = seen.get(k); t.cover ||= b.cover; t.pages ||= b.pages; t.isbn ||= b.isbn; t.year ||= b.year; continue; }
     seen.set(k, b); out.push(b);
   }
-  return out.slice(0, 20);
+  const rank = (b) => (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
+  out.sort((a, b) => rank(a) - rank(b));
+  return out.slice(0, 30);
 }
 
 /* ---------- book operations ---------- */
@@ -461,7 +475,17 @@ function renderOnboarding() {
 }
 
 /* ---------- add / search dialog ---------- */
-let searchCtl = null, searchT = null, lastResults = [];
+let searchCtl = null, searchT = null, lastResults = [], langFilter = "all";
+function renderResults() {
+  const box = $("#results");
+  const shown = lastResults.map((r, i) => [r, i]).filter(([r]) => langFilter === "all" || r.lang === langFilter);
+  const counts = { sk: lastResults.filter((r) => r.lang === "sk").length, cs: lastResults.filter((r) => r.lang === "cs").length };
+  const chips = `<div class="lang-filter" role="group" aria-label="Jazyk vydania">${[["all", "Všetky", lastResults.length], ["sk", "Slovenské", counts.sk], ["cs", "České", counts.cs]].map(([k, l, n]) => `<button type="button" data-lang="${k}" aria-pressed="${langFilter === k}">${l} <span>${n}</span></button>`).join("")}</div>`;
+  const warn = googleDown ? `<p class="hint warn">Slovenské vydania hľadám cez Google Books, ktorý teraz neodpovedá. Vidíš len výsledky z Open Library (väčšinou anglické).</p>` : "";
+  box.innerHTML = chips + warn + (shown.length ? `<p class="sr">Nájdených ${shown.length} výsledkov</p>` + shown.map(([r, i]) => resultHTML(r, i)).join("")
+    : `<div class="empty"><h3>${lastResults.length ? "V tomto jazyku nič" : "Nič som nenašla"}</h3><p>Skús iný tvar názvu alebo meno autora. Knihu môžeš zadať aj ručne nižšie, aj s vlastnou fotkou obálky.</p></div>`);
+  $$("[data-lang]", box).forEach((b) => (b.onclick = () => { langFilter = b.dataset.lang; renderResults(); $(`[data-lang="${langFilter}"]`, box).focus(); }));
+}
 function openAdd(prefill = "") {
   const d = $("#addDlg");
   $("#q").value = prefill;
@@ -474,7 +498,7 @@ function resultHTML(r, i) {
   const owned = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
   return `<div class="result">
     ${coverHTML(r)}
-    <div><h3>${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
+    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
     <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
       `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
   </div>`;
@@ -490,8 +514,7 @@ async function runSearch(q) {
   try {
     lastResults = await searchBooks(q, searchCtl.signal);
     box.removeAttribute("aria-busy");
-    box.innerHTML = lastResults.length ? `<p class="sr">Nájdených ${lastResults.length} výsledkov</p>` + lastResults.map(resultHTML).join("")
-      : `<div class="empty"><h3>Nič som nenašla</h3><p>Skús iný tvar názvu, meno autora, alebo knihu zadaj ručne nižšie.</p></div>`;
+    renderResults();
   } catch (e) {
     if (e.name === "AbortError") return;
     box.removeAttribute("aria-busy");
@@ -500,10 +523,26 @@ async function runSearch(q) {
 }
 $("#q").addEventListener("input", (e) => { clearTimeout(searchT); searchT = setTimeout(() => runSearch(e.target.value), 380); });
 $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(searchT); runSearch(e.target.value); } });
-$("#manualForm").addEventListener("submit", (e) => {
+// shrink a photo to a small JPEG data URL (so it fits in the saved data)
+function shrinkImage(file, maxW = 320) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, maxW / img.naturalWidth), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", .78));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+$("#manualForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), src: "manual" }, "reading");
+  const file = f.get("cover");
+  let cover = "";
+  if (file && file.size) { try { cover = await shrinkImage(file); } catch { toast("Fotku obálky sa nepodarilo načítať."); } }
+  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, "reading");
   e.target.reset();
 });
 

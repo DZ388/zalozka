@@ -423,3 +423,13 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001ms!imp
 html.calm #scene .dragon,html.calm #scene .firefly,html.calm #scene .rain,html.calm #scene .petal,html.calm #scene .bokeh,html.calm #scene .mote,html.calm #scene .apparition,html.calm #scene .lightning,html.calm #scene .spot,html.calm #celebrate{display:none}
 html.calm #scene .photo{transform:none}
 html[data-genre=fantasy] #scene .photo{background-position:center 22%}
+
+/* Language of the edition */
+.lang{display:inline-block;font:700 11px/1 var(--font-body);padding:3px 6px;border-radius:6px;vertical-align:2px;background:var(--surface-2);color:var(--muted)}
+.lang-sk{background:#0b4ea2;color:#fff}.lang-cs{background:#d7141a;color:#fff}
+.lang-filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.lang-filter button{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;color:var(--muted)}
+.lang-filter button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.lang-filter span{opacity:.7;font-weight:500}
+.hint.warn{color:var(--accent);margin:4px 0 8px}
+input[type=file]{font-size:14px;min-height:46px;padding:8px 0}

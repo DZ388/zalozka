@@ -4,5 +4,7 @@
 // Tento kľúč je verejný, je v poriadku mať ho tu. Tajný (secret / service_role) sem nikdy nedávaj.
 window.ZALOZKA_CONFIG = {
   supabaseUrl: "https://evzrmkiymsqafgxisfsg.supabase.co",
-  supabaseAnonKey: "sb_publishable_npbTRI2QryrGAE32405jng_tLpMvG92"
+  supabaseAnonKey: "sb_publishable_npbTRI2QryrGAE32405jng_tLpMvG92",
+  // Kľúč pre Google Books (verejný, obmedzený na adresu appky). Bez neho Google často odmietne hľadanie.
+  googleBooksKey: ""
 };
