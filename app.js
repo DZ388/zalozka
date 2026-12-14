@@ -874,6 +874,18 @@ addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("dialog[open]") && state.settings.onboarded) { e.preventDefault(); openAdd(); }
 });
 
+/* ---------- anonymous visit counter (own Supabase table, no IPs) ---------- */
+async function logVisit() {
+  if (!sb) return;
+  try {
+    if (sessionStorage.getItem("zalozka:visit")) return;
+    sessionStorage.setItem("zalozka:visit", "1");
+    let v = localStorage.getItem("zalozka:visitor");
+    if (!v) { v = uid() + uid(); localStorage.setItem("zalozka:visitor", v); }
+    await sb.from("visits").insert({ visitor: v, user_id: user ? user.id : null });
+  } catch (e) { /* counting must never break the app */ }
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   const local = await LocalStore.load();
@@ -887,6 +899,7 @@ async function boot() {
       if (ev === "PASSWORD_RECOVERY") { setNewPassword(); return; }
       if (!had && user) startCloud(local);
     });
+    logVisit();
     if (!user) { applyTheme(); renderAuth(); return; }
     return startCloud(local);
   }
