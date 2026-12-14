@@ -649,7 +649,7 @@ function detailHTML(b) {
   <form method="dialog" class="sheet-head"><h2 id="bookTitle" class="sr">${esc(b.title)}</h2><span class="muted" style="font-weight:600">${SHELVES[b.shelf]}</span><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
   <div class="sheet-body">
     <div class="detail">
-      <div class="cover-col">${coverHTML(b)}<div class="meta">
+      <div class="cover-col">${coverHTML(b)}<label class="btn ghost small" style="margin-top:10px;width:100%">${b.cover ? "Zmeniť obálku" : "Pridať fotku obálky"}<input type="file" accept="image/*" id="coverIn" class="sr"></label><div class="meta">
         ${b.pages ? `<span class="chip">${nStran(b.pages)}</span>` : ""}${b.year ? `<span class="chip">${esc(b.year)}</span>` : ""}${b.isbn ? `<span class="chip">ISBN ${esc(b.isbn)}</span>` : ""}
       </div></div>
       <div>
@@ -712,6 +712,10 @@ function bindDetail(b) {
   e.onchange = () => { if (checkDates()) { b.endDate = e.value; save(); render(); } };
   const pg = $("#dPages", d);
   if (pg) pg.onchange = () => { b.pages = Math.max(0, +pg.value || 0); save(); openBook(b.id); render(); };
+  $("#coverIn", d).onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { b.cover = await shrinkImage(f); save(); openBook(b.id); render(); toast("Obálka uložená."); } catch { toast("Fotku sa nepodarilo načítať."); }
+  };
   const stars = $$("[data-rate]", d);
   const setRate = (n) => {
     b.rating = b.rating === n ? 0 : n; save();
