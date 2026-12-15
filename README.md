@@ -1,6 +1,6 @@
 # Záložka – čitateľský denník
 
-Webová appka na zapisovanie kníh: vyhľadanie knihy aj s obálkou (Google Books + Open Library),
+Webová appka na zapisovanie kníh: vyhľadanie knihy aj s obálkou (Google Books, katalóg českých a slovenských knižníc knihovny.cz, obálky z obalkyknih.cz, Open Library),
 skenovanie ISBN fotoaparátom, poličky Čítam / Prečítané / Chcem si prečítať, dátum začatia a dočítania,
 pokrok po stranách, hodnotenie hviezdičkami aj slovne, citáty, streaky, ročný cieľ a štatistiky.
 Vzhľad sa mení podľa obľúbeného žánru: Neutrálna, Fantasy, Romantika, Detektívka, Horor.
