@@ -115,9 +115,11 @@ function coverHTML(b, size = "") {
 const starsStatic = (r) => r ? `<span class="stars-static" aria-label="${r} z 5 hviezdičiek">${"★".repeat(r)}${"☆".repeat(5 - r)}</span>` : "";
 const pct = (b) => (b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b.pages) * 100)) : 0);
 
-/* ---------- book search (Google Books + Open Library) ---------- */
+/* ---------- book search (Google Books + české a slovenské knižnice + Open Library) ---------- */
 const cleanIsbn = (s) => String(s || "").replace(/[^0-9Xx]/g, "").toUpperCase();
 const isIsbn = (s) => { const c = cleanIsbn(s); return (c.length === 13 && /^97[89]/.test(c)) || c.length === 10; };
+// obálky z obalkyknih.cz (české a slovenské knihy); keď obálku nemajú, vrátia 1×1 obrázok a coverHTML ho skryje
+const czCover = (isbn) => (isbn ? `https://www.obalkyknih.cz/api/cover?isbn=${encodeURIComponent(isbn)}&type=medium` : "");
 
 const LANG = { sk: "SK", cs: "CZ", en: "EN" };
 function fromGoogle(it) {
@@ -126,13 +128,25 @@ function fromGoogle(it) {
   const isbn = (ids.find((i) => i.type === "ISBN_13") || ids.find((i) => i.type === "ISBN_10") || {}).identifier || "";
   let cover = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || "";
   cover = cover.replace(/^http:/, "https:").replace("&edge=curl", "");
-  return { src: "google", key: "g:" + it.id, title: v.title + (v.subtitle && v.title.length < 30 ? ": " + v.subtitle : ""), authors: v.authors || [], cover, pages: v.pageCount || 0, year: (v.publishedDate || "").slice(0, 4), isbn, categories: v.categories || [], lang: (v.language || "").slice(0, 2) };
+  const lang = (v.language || "").slice(0, 2);
+  if (!cover && (lang === "sk" || lang === "cs")) cover = czCover(isbn);
+  return { src: "google", key: "g:" + it.id, title: v.title + (v.subtitle && v.title.length < 30 ? ": " + v.subtitle : ""), authors: v.authors || [], cover, pages: v.pageCount || 0, year: (v.publishedDate || "").slice(0, 4), isbn, categories: v.categories || [], lang };
 }
 const OL_LANG = { slo: "sk", cze: "cs", eng: "en" };
 function fromOL(d) {
   const langs = (d.language || []).map((l) => OL_LANG[l] || l);
   const lang = langs.includes("sk") && langs.length === 1 ? "sk" : langs.includes("cs") && langs.length === 1 ? "cs" : langs.length === 1 ? langs[0] : "";
   return { src: "openlibrary", key: "ol:" + d.key, title: d.title, authors: d.author_name || [], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : (d.isbn && d.isbn[0] ? `https://covers.openlibrary.org/b/isbn/${d.isbn[0]}-M.jpg?default=false` : ""), pages: d.number_of_pages_median || 0, year: d.first_publish_year ? String(d.first_publish_year) : "", isbn: (d.isbn || []).find((x) => x.length === 13) || (d.isbn || [])[0] || "", categories: (d.subject || []).slice(0, 3), lang };
+}
+// Knihovny.cz: spoločný katalóg českých knižníc (aj Národná knižnica ČR), má veľa slovenských vydaní s ISBN a počtom strán
+function fromKnihovny(r, lang) {
+  const parts = String(r.title || "").replace(/\s*[/:;.,]\s*$/, "").split(" : ");
+  const title = parts[0] + (parts[1] && parts[0].length < 30 && parts[1].length < 50 ? ": " + parts[1] : "");
+  const authors = Object.keys((r.authors && r.authors.primary) || {}).map((a) => a.replace(/,\s*[\d?.\s-]*$/, "").trim().replace(/^([^,]+),\s*(.+)$/, "$2 $1"));
+  const isbn = cleanIsbn(((r.isbns || [])[0] || "").split(" ")[0]);
+  const pg = String((r.physicalDescriptions || [])[0] || "").match(/(\d{2,4})\s*(stran|strán|s\.|str)/i);
+  const year = (String((r.publicationDates || [])[0] || "").match(/\d{4}/) || [""])[0];
+  return { src: "knihovny", key: "kc:" + r.id, title, authors, cover: czCover(isbn), pages: pg ? Number(pg[1]) : 0, year, isbn, categories: [], lang };
 }
 async function getJSON(url, signal) {
   const r = await fetch(url, { signal });
@@ -147,27 +161,55 @@ function google(q, lang, signal) {
     .catch((e) => { if (e.name === "AbortError") throw e; googleDown = true; return []; });
 }
 const softOL = (p) => p.catch((e) => { if (e.name === "AbortError") throw e; return []; });
+const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// slová z hľadania; porovnávame len ich začiatok, aby „vlaku“ našlo aj „vlak“
+const queryWords = (q) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.slice(0, Math.max(3, Math.min(5, w.length - 1))));
+const matchShare = (words, b) => { if (!words.length) return 1; const hay = fold(b.title + " " + (b.authors || []).join(" ")); return words.filter((w) => hay.includes(w)).length / words.length; };
+// knihovny.cz býva pomalší: po 7 s ho vzdáme a ukážeme, čo prišlo z ostatných zdrojov
+function knihovny(q, type, lang, signal) {
+  const ctl = new AbortController(), stop = () => ctl.abort();
+  signal.addEventListener("abort", stop);
+  const t = setTimeout(stop, 7000);
+  const langName = { sk: "Slovak", cs: "Czech" }[lang];
+  const url = `https://www.knihovny.cz/api/v1/search?lookfor=${encodeURIComponent(q)}&type=${type}&limit=20` + (langName ? "&filter[]=" + encodeURIComponent(`language:"${langName}"`) : "") +
+    ["title", "authors", "isbns", "physicalDescriptions", "publicationDates", "formats", "id"].map((f) => "&field[]=" + f).join("");
+  const words = type === "ISN" ? [] : queryWords(q);
+  return getJSON(url, ctl.signal)
+    .then((j) => (j.records || []).filter((r) => (r.formats || []).includes("0/BOOKS/")).map((r) => fromKnihovny(r, lang))
+      // katalóg hľadá aj v obsahu a poznámkach, preto necháme len knihy, kde sú všetky slová v názve alebo v mene autora
+      .filter((b) => matchShare(words, b) === 1))
+    .catch((e) => { if (signal.aborted) throw e; return []; })
+    .finally(() => { clearTimeout(t); signal.removeEventListener("abort", stop); });
+}
 // Slovak first, then Czech, then everything else
 async function searchBooks(q, signal) {
   googleDown = false;
   const isbn = isIsbn(q) ? cleanIsbn(q) : "";
   const fields = "key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject,language";
   const jobs = isbn
-    ? [google("isbn:" + isbn, "", signal), softOL(getJSON(`https://openlibrary.org/search.json?isbn=${isbn}&limit=5&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))]
-    : [google(q, "sk", signal), google(q, "cs", signal), google(q, "", signal),
+    ? [google("isbn:" + isbn, "", signal), knihovny(isbn, "ISN", "sk", signal), knihovny(isbn, "ISN", "cs", signal),
+       softOL(getJSON(`https://openlibrary.org/search.json?isbn=${isbn}&limit=5&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))]
+    : [google(q, "sk", signal), google(q, "cs", signal),
+       knihovny(q, "AllFields", "sk", signal), knihovny(q, "Title", "cs", signal), knihovny(q, "Author", "sk", signal),
+       google(q, "", signal),
        softOL(getJSON(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))];
   const lists = await Promise.all(jobs);
   const seen = new Map(), out = [];
-  const norm = (b) => (b.title || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + ((b.authors[0] || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(" ").pop() || "") + "|" + (b.lang || "");
+  const norm = (b) => fold(b.title).replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + (fold(b.authors[0]).split(/[\s,]+/).filter(Boolean).pop() || "") + "|" + (b.lang || "");
   for (const list of lists) for (const b of list) {
     if (!b || !b.title) continue;
     const k = norm(b);
-    if (seen.has(k)) { const t = seen.get(k); t.cover ||= b.cover; t.pages ||= b.pages; t.isbn ||= b.isbn; t.year ||= b.year; continue; }
+    if (seen.has(k)) { const t = seen.get(k); t.cover ||= b.cover; t.pages ||= b.pages; t.isbn ||= b.isbn; t.year ||= b.year; if (!t.authors.length) t.authors = b.authors; continue; }
     seen.set(k, b); out.push(b);
   }
-  const rank = (b) => (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
-  out.sort((a, b) => rank(a) - rank(b));
-  return out.slice(0, 30);
+  // Google pri slovenčine rád pridá staré časopisy, ktoré s hľadaním nesúvisia: čo nemá v názve ani u autora
+  // (skoro) žiadne hľadané slovo, vyhodíme, a knihy so všetkými slovami idú navrch (slovenské, potom české, potom ostatné)
+  const words = isbn ? [] : queryWords(q);
+  const rank = (b) => (b.m === 1 ? 0 : 10) + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
+  out.forEach((b) => (b.m = matchShare(words, b)));
+  const minShare = out.some((b) => b.m === 1) ? 0.5 : 0.01;
+  return out.filter((b) => b.m >= minShare)
+    .sort((a, b) => rank(a) - rank(b)).slice(0, 40).map(({ m, ...b }) => b);
 }
 
 /* ---------- book operations ---------- */
@@ -481,7 +523,7 @@ function renderResults() {
   const shown = lastResults.map((r, i) => [r, i]).filter(([r]) => langFilter === "all" || r.lang === langFilter);
   const counts = { sk: lastResults.filter((r) => r.lang === "sk").length, cs: lastResults.filter((r) => r.lang === "cs").length };
   const chips = `<div class="lang-filter" role="group" aria-label="Jazyk vydania">${[["all", "Všetky", lastResults.length], ["sk", "Slovenské", counts.sk], ["cs", "České", counts.cs]].map(([k, l, n]) => `<button type="button" data-lang="${k}" aria-pressed="${langFilter === k}">${l} <span>${n}</span></button>`).join("")}</div>`;
-  const warn = googleDown ? `<p class="hint warn">Slovenské vydania hľadám cez Google Books, ktorý teraz neodpovedá. Vidíš len výsledky z Open Library (väčšinou anglické).</p>` : "";
+  const warn = googleDown ? `<p class="hint warn">Slovenské vydania hľadám cez Google Books, ktorý teraz neodpovedá. Vidíš výsledky z českých a slovenských knižníc a z Open Library.</p>` : "";
   box.innerHTML = chips + warn + (shown.length ? `<p class="sr">Nájdených ${shown.length} výsledkov</p>` + shown.map(([r, i]) => resultHTML(r, i)).join("")
     : `<div class="empty"><h3>${lastResults.length ? "V tomto jazyku nič" : "Nič som nenašla"}</h3><p>Skús iný tvar názvu alebo meno autora. Knihu môžeš zadať aj ručne nižšie, aj s vlastnou fotkou obálky.</p></div>`);
   $$("[data-lang]", box).forEach((b) => (b.onclick = () => { langFilter = b.dataset.lang; renderResults(); $(`[data-lang="${langFilter}"]`, box).focus(); }));
