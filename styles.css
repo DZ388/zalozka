@@ -433,3 +433,12 @@ html[data-genre=fantasy] #scene .photo{background-position:center 22%}
 .lang-filter span{opacity:.7;font-weight:500}
 .hint.warn{color:var(--accent);margin:4px 0 8px}
 input[type=file]{font-size:14px;min-height:46px;padding:8px 0}
+
+/* odporúčanie kamarátke */
+.rec-in{display:grid;grid-template-columns:90px minmax(0,1fr);gap:16px;align-items:start}
+.rec-in h3{margin:0 0 4px;font-family:var(--font-head);font-size:20px;line-height:1.2}
+.rec-note{margin:16px 0 0;padding:12px 14px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:6px;font-style:italic;line-height:1.45}
+.rec-note cite{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--muted)}
+.rec-badge{margin:8px 0 12px;padding:8px 12px;border-radius:8px;background:var(--surface-2);font-size:14px;line-height:1.4}
+.book-tile .rec-tag{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn svg{flex:none}

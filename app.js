@@ -273,6 +273,7 @@ function render() {
   const r = route();
   $$(".tabs a").forEach((a) => (a.dataset.route === r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   ROUTES[r]();
+  showIncomingRec();
 }
 addEventListener("hashchange", () => { render(); $("#main").focus({ preventScroll: true }); scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" }); });
 
@@ -293,7 +294,8 @@ const TAGLINES = {
 
 function renderHome() {
   const reading = state.books.filter((b) => b.shelf === "reading");
-  const want = state.books.filter((b) => b.shelf === "want");
+  const recd = state.books.filter((b) => b.shelf === "want" && b.recBy);
+  const want = state.books.filter((b) => b.shelf === "want" && !b.recBy);
   const y = new Date().getFullYear();
   const done = finishedIn(y);
   const pages = done.reduce((s, b) => s + (b.pages || 0), 0);
@@ -335,8 +337,12 @@ function renderHome() {
   ${q ? `<section class="section" aria-labelledby="h-q"><h2 id="h-q" class="sr">Citát dňa</h2>
     <blockquote class="card quote-card">${esc(q.text)}<cite>— ${esc(q.book.title)}${q.page ? `, s. ${esc(q.page)}` : ""}</cite></blockquote></section>` : ""}
 
+  ${recd.length ? `<section class="section" aria-labelledby="h-rec">
+    <div class="section-head"><h2 id="h-rec">Odporúčali ti kamarátky</h2></div>
+    <div class="book-grid">${recd.slice(0, 6).map(tile).join("")}</div></section>` : ""}
+
   ${want.length ? `<section class="section" aria-labelledby="h-want">
-    <div class="section-head"><h2 id="h-want">Ďalšie na rade</h2><a class="btn quiet small" href="#kniznica" data-shelf="want">Všetky (${want.length})</a></div>
+    <div class="section-head"><h2 id="h-want">Ďalšie na rade</h2><a class="btn quiet small" href="#kniznica" data-shelf="want">Všetky (${want.length + recd.length})</a></div>
     <div class="book-grid">${want.slice(0, 6).map(tile).join("")}</div></section>` : ""}
   `;
 }
@@ -362,6 +368,7 @@ function tile(b) {
     <span class="a">${esc(b.authors.join(", "))}</span>
     ${b.shelf === "reading" && b.pages ? `<span class="mini-bar" aria-label="${pct(b)} % prečítané"><i style="width:${pct(b)}%"></i></span>` : ""}
     ${b.shelf === "read" ? starsStatic(b.rating) : ""}
+    ${b.recBy && b.shelf === "want" ? `<span class="rec-tag">odporučila ${esc(b.recBy.from || "kamarátka")}</span>` : ""}
   </button>`;
 }
 
@@ -697,6 +704,7 @@ function detailHTML(b) {
       <div>
         <h2 aria-hidden="true">${esc(b.title)}</h2>
         <div class="by">${esc(b.authors.join(", ") || "Neznámy autor")}</div>
+        ${b.recBy ? `<p class="rec-badge">Odporučila ${esc(b.recBy.from || "kamarátka")}${b.recBy.note ? `: „${esc(b.recBy.note)}“` : ""}</p>` : ""}
 
         <div class="seg" role="group" aria-label="Polička">
           ${["want", "reading", "read"].map((k) => `<button type="button" data-setshelf="${k}" aria-pressed="${b.shelf === k}">${SHELVES[k]}</button>`).join("")}
@@ -732,6 +740,10 @@ function detailHTML(b) {
             <div class="row"><label class="sr" for="qPage">Strana</label><input id="qPage" type="number" min="1" inputmode="numeric" placeholder="Strana" style="width:120px"><button class="btn small">Uložiť citát</button></div>
           </form>
           <div class="quotes">${(b.quotes || []).map((q) => `<figure class="quote" style="margin:0"><p>${esc(q.text)}</p><figcaption class="q-meta"><span>${q.page ? "s. " + esc(q.page) : ""}</span><span><button class="btn quiet small" data-copy="${esc(q.text)}">Kopírovať</button><button class="btn quiet small" data-delq="${q.id}" aria-label="Zmazať citát">Zmazať</button></span></figcaption></figure>`).join("")}</div>
+        </div>
+
+        <div class="block">
+          <button class="btn ghost" data-recommend="${b.id}"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg>Odporučiť kamarátke</button>
         </div>
 
         <div class="block row" style="justify-content:space-between">
@@ -782,6 +794,93 @@ function bindDetail(b) {
     b.quotes.unshift({ id: uid(), text, page: $("#qPage", d).value || "", at: Date.now() });
     save(); openBook(b.id, "#qText"); render(); toast("Citát uložený.");
   };
+}
+
+/* ---------- odporúčanie knihy kamarátke (odkaz, ktorý sa pošle cez WhatsApp, Messenger…) ---------- */
+const REC_KEY = "zalozka:odporucanie";
+const APP_URL = location.origin + location.pathname;
+const b64enc = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64dec = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+const clip = (v, n) => String(v ?? "").slice(0, n);
+function recLink(b, from, note) {
+  const r = { t: clip(b.title, 200), a: (b.authors || []).slice(0, 4).map((x) => clip(x, 80)), p: b.pages || 0, y: clip(b.year, 10), i: clip(b.isbn, 20), k: clip(b.key, 120), s: clip(b.src, 20), f: clip(from, 40), n: clip(note, 300) };
+  // vlastná fotka obálky je priveľká do odkazu, posielam iba obálky z internetu
+  if (/^https:\/\//.test(b.cover || "") && b.cover.length < 400) r.c = b.cover;
+  return `${APP_URL}?odporuc=${b64enc(JSON.stringify(r))}`;
+}
+function readRecFromUrl() {
+  const u = new URL(location.href), raw = u.searchParams.get("odporuc");
+  if (!raw) return;
+  try {
+    const r = JSON.parse(b64dec(raw));
+    if (r && typeof r.t === "string" && r.t.trim()) localStorage.setItem(REC_KEY, JSON.stringify(r));
+  } catch (e) { console.warn("Zlý odkaz na odporúčanie", e); }
+  u.searchParams.delete("odporuc");
+  history.replaceState(null, "", u.pathname + u.search + u.hash);
+}
+function pendingRec() { try { return JSON.parse(localStorage.getItem(REC_KEY) || "null"); } catch { return null; } }
+
+function openRecommend(id) {
+  const b = book(id); if (!b) return;
+  const d = $("#miniDlg"), s = state.settings;
+  const suggested = b.shelf === "read" && b.review ? b.review.slice(0, 300) : "";
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>Odporučiť kamarátke</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="recForm">
+      <p class="muted" style="margin-bottom:14px">${esc(b.title)}${b.authors.length ? ` · ${esc(b.authors.join(", "))}` : ""}</p>
+      <label>Tvoje meno<input id="recFrom" value="${esc(s.name)}" autocomplete="given-name" required maxlength="40" placeholder="Aby vedela, od koho to je"></label>
+      <label style="margin-top:12px">Prečo by si ju mala prečítať? <span class="muted" style="font-weight:400">(nepovinné)</span><textarea id="recNote" maxlength="300" placeholder="Toto si musíš prečítať! Nevedela som sa odtrhnúť…">${esc(suggested)}</textarea></label>
+      <button class="btn" style="width:100%;margin-top:16px">${navigator.share ? "Poslať odkaz" : "Kopírovať odkaz"}</button>
+      <p class="hint">Kamarátka dostane odkaz. Keď ho otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku Chcem si prečítať.</p>
+      <div id="recOut" hidden style="margin-top:12px"><label>Odkaz na poslanie<input id="recUrl" readonly></label></div>
+    </form>`;
+  $("#recForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    const from = $("#recFrom", d).value.trim(), note = $("#recNote", d).value.trim();
+    if (from && from !== s.name && !s.name) { s.name = from; save(); }
+    const url = recLink(b, from, note);
+    const text = `${from ? from + " ti odporúča" : "Odporúčam ti"} knihu „${b.title}“${b.authors.length ? ` (${b.authors.join(", ")})` : ""}. 📚${note ? `\n„${note}“` : ""}\nPridaj si ju do Záložky:`;
+    if (navigator.share) {
+      try { await navigator.share({ title: `Prečítaj si „${b.title}“`, text, url }); d.close(); toast("Odporúčanie odoslané."); return; }
+      catch (err) { if (err && err.name === "AbortError") return; }
+    }
+    $("#recOut", d).hidden = false;
+    const inp = $("#recUrl", d); inp.value = url; inp.select();
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Odkaz skopírovaný. Vlož ho kamarátke do správy."); }
+    catch { toast("Skopíruj odkaz z políčka a pošli ho kamarátke."); }
+  };
+  d.showModal();
+  (s.name ? $("#recNote", d) : $("#recFrom", d)).focus();
+}
+
+function showIncomingRec() {
+  const r = pendingRec(); if (!r) return;
+  const d = $("#miniDlg"); if (d.open || $("dialog[open]")) return;
+  localStorage.removeItem(REC_KEY);
+  const cover = typeof r.c === "string" && /^https:\/\//.test(r.c) ? r.c : "";
+  const rb = { title: clip(r.t, 200), authors: Array.isArray(r.a) ? r.a.filter((x) => typeof x === "string").map((x) => clip(x, 80)) : [], cover, pages: Math.max(0, Math.min(20000, Number(r.p) || 0)), year: clip(r.y, 10), isbn: clip(r.i, 20), key: r.k ? clip(r.k, 120) : "", src: clip(r.s, 20) || "manual" };
+  const from = clip(r.f, 40), note = clip(r.n, 300);
+  const exists = state.books.find((b) => (rb.key && b.key === rb.key) || (rb.isbn && b.isbn === rb.isbn) || b.title.toLowerCase() === rb.title.toLowerCase());
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>${from ? `${esc(from)} ti odporúča knihu` : "Odporúčanie knihy"}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body">
+      <div class="rec-in">${coverHTML(rb, "sm")}<div><h3>${esc(rb.title)}</h3><div class="muted">${esc(rb.authors.join(", ") || "Neznámy autor")}</div>${rb.pages ? `<span class="chip" style="margin-top:8px">${nStran(rb.pages)}</span>` : ""}</div></div>
+      ${note ? `<blockquote class="rec-note">„${esc(note)}“${from ? `<cite>— ${esc(from)}</cite>` : ""}</blockquote>` : ""}
+      ${exists ? `<p class="hint">Túto knihu už máš na poličke ${esc(SHELVES[exists.shelf])}.</p><button class="btn" style="width:100%;margin-top:14px" id="recOpen">Otvoriť knihu</button>`
+        : `<div class="row" style="margin-top:16px"><button class="btn" id="recWant">Chcem si ju prečítať</button><button class="btn ghost" id="recRead">Začnem čítať hneď</button></div>`}
+      <button class="btn quiet small" style="margin-top:10px" value="close" id="recLater">Teraz nie</button>
+    </div>`;
+  const recBy = { from, note, at: Date.now() };
+  const add = (shelf) => {
+    d.close();
+    addBook(rb, shelf);
+    const nb = state.books[0];
+    if (nb && nb.title === rb.title) { nb.recBy = recBy; save(); render(); }
+  };
+  if (exists) $("#recOpen", d).onclick = () => { if (!exists.recBy) { exists.recBy = recBy; save(); } d.close(); openBook(exists.id); };
+  else { $("#recWant", d).onclick = () => add("want"); $("#recRead", d).onclick = () => add("reading"); }
+  $("#recLater", d).onclick = () => d.close();
+  d.showModal();
 }
 
 /* ---------- progress mini-dialog ---------- */
@@ -933,6 +1032,7 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button, a"); if (!t) return;
   const ds = t.dataset;
   if (ds.open) { e.preventDefault(); $("#addDlg").open && $("#addDlg").close(); openBook(ds.open); }
+  else if (ds.recommend) openRecommend(ds.recommend);
   else if (ds.progress) openProgress(ds.progress);
   else if (ds.finish) finishBook(ds.finish);
   else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
@@ -973,6 +1073,7 @@ async function logVisit() {
 
 /* ---------- boot ---------- */
 async function boot() {
+  readRecFromUrl();
   const local = await LocalStore.load();
   if (sb) {
     try {
