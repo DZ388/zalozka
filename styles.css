@@ -566,3 +566,51 @@ body.dragging,body.dragging *{cursor:grabbing!important}
   .view-covers .books{gap:0 10px;padding:0 12px}
   .dnd-hint{display:none}
 }
+
+/* ===== Séria čítania (streaky) ===== */
+.streak{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
+@media (max-width:760px){.streak{grid-template-columns:minmax(0,1fr)}}
+.streak h2{margin:0 0 4px}
+.streak-main{display:flex;gap:16px;align-items:center}
+.streak-main>div:last-child{flex:1;min-width:0}
+.flame-big{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 70%,color-mix(in srgb,#ff9a2e 30%,transparent),transparent 70%)}
+.flame-big svg{width:44px;height:44px;fill:#f08a24;filter:drop-shadow(0 2px 6px rgba(240,120,30,.45))}
+.flame-big.lit svg{fill:#ff7a1a;animation:flicker 2.4s ease-in-out infinite}
+.flame-big.out{background:none}
+.flame-big.out svg{fill:var(--muted);opacity:.45;filter:none}
+@keyframes flicker{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.05,0.97) rotate(-2deg)}60%{transform:scale(.97,1.04) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.flame-big.lit svg{animation:none}}
+html.calm .flame-big.lit svg{animation:none}
+.week-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.week-days{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+.week-days li{display:grid;justify-items:center;gap:4px}
+.week-days .dot{width:30px;height:30px;border-radius:50%;background:var(--surface-2);border:2px solid transparent;box-sizing:border-box}
+.week-days .ok .dot{background:var(--accent);box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
+.week-days .joker .dot{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 45%,var(--surface-2)) 0 4px,var(--surface-2) 4px 8px)}
+.week-days .today .dot{border-color:var(--ink)}
+.week-days .future .dot{opacity:.45}
+.week-days .today{color:var(--ink)}
+.heat i.l0{background:color-mix(in srgb,var(--accent) 22%,var(--surface-2))}
+.heat i.jk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 45%,var(--surface-2)) 0 3px,var(--surface-2) 3px 6px)}
+.heat-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.heat-legend span{display:inline-flex;align-items:center;gap:6px}
+.heat-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--accent)}
+.heat-legend i.l0{background:color-mix(in srgb,var(--accent) 22%,var(--surface-2))}
+.heat-legend i.jk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 45%,var(--surface-2)) 0 3px,var(--surface-2) 3px 6px)}
+/* odznaky: kovové medaily */
+.badges{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:16px 10px}
+.badge{display:grid;justify-items:center;gap:6px;text-align:center}
+.medal{--m1:#f7e3a1;--m2:#c9962b;--m3:#7a5410;width:72px;height:72px;border-radius:50%;display:grid;place-content:center;line-height:1;position:relative;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75),transparent 38%),conic-gradient(from 200deg,var(--m1),var(--m2),var(--m3),var(--m2),var(--m1),var(--m2),var(--m3),var(--m1));
+  box-shadow:0 4px 10px rgba(0,0,0,.35),inset 0 0 0 4px rgba(255,255,255,.25),inset 0 0 0 6px rgba(0,0,0,.18)}
+.medal b{font-family:var(--font-head);font-size:24px;color:#2b1d05;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.medal small{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(43,29,5,.8)}
+.badge.silver .medal{--m1:#ffffff;--m2:#b9bec6;--m3:#6c727c}
+.badge.silver .medal b,.badge.silver .medal small{color:#22262c}
+.badge.bronze .medal{--m1:#f3c39a;--m2:#b06a35;--m3:#5e3214}
+.badge.bronze .medal b,.badge.bronze .medal small{color:#2a1306}
+.badge.locked .medal{--m1:var(--surface-2);--m2:var(--surface-2);--m3:var(--surface-2);background:var(--surface-2);box-shadow:inset 0 0 0 2px var(--line)}
+.badge.locked .medal b,.badge.locked .medal small{color:var(--muted);text-shadow:none}
+.b-name{font-size:13px;font-weight:600}
+.badge.locked .b-name{color:var(--muted);font-weight:500}
+.heat-legend i.l1{background:color-mix(in srgb,var(--accent) 35%,var(--surface-2))}
