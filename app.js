@@ -265,7 +265,7 @@ const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endD
 
 /* ---------- router ---------- */
 const ROUTES = { domov: renderHome, kniznica: renderLibrary, statistiky: renderStats, citaty: renderQuotes };
-let libShelf = "reading", libFilter = "", libSort = "added", statYear = new Date().getFullYear(), quoteFilter = "";
+let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
 function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
 function render() {
   document.body.classList.toggle("bare", !state.settings.onboarded);
@@ -374,40 +374,258 @@ function tile(b) {
   </button>`;
 }
 
+/* ---------- library: virtual bookcase with drag & drop ---------- */
+const SHELF_ORDER = ["reading", "want", "read"];
+const manualKey = (b) => (typeof b.order === "number" ? b.order : -(b.addedAt || 0));
+const LIB_SORTERS = {
+  manual: (a, b) => manualKey(a) - manualKey(b),
+  added: (a, b) => b.addedAt - a.addedAt,
+  title: (a, b) => a.title.localeCompare(b.title, "sk"),
+  author: (a, b) => (a.authors[0] || "").localeCompare(b.authors[0] || "", "sk"),
+  rating: (a, b) => (b.rating || 0) - (a.rating || 0),
+  finished: (a, b) => (b.endDate || "").localeCompare(a.endDate || ""),
+};
+let shelfView = localStorage.getItem("zalozka:shelfView") || "spines";
+const shelfBooks = (shelf, sorter = LIB_SORTERS.manual) => state.books.filter((b) => b.shelf === shelf).sort(sorter);
+
+function shelfBook(b) {
+  const h = hueOf(b.id + b.title);
+  const label = `${b.title}${b.authors.length ? ", " + b.authors.join(", ") : ""}${b.shelf === "reading" && b.pages ? `, prečítané ${pct(b)} %` : ""}${b.shelf === "read" && b.rating ? `, ${b.rating} z 5 hviezdičiek` : ""}`;
+  const mark = b.shelf === "reading" ? `<span class="bm" aria-hidden="true"></span>` : "";
+  let body, hfStyle = "";
+  if (shelfView === "covers") {
+    body = `<span class="sb-body face">${coverHTML(b)}</span>`;
+  } else {
+    const w = Math.round(Math.max(24, Math.min(58, 16 + (b.pages || 260) / 16)));
+    const hf = (0.8 + (hueOf(b.id) % 21) / 100).toFixed(2);
+    hfStyle = ` style="--hf:${hf}"`;
+    const img = b.cover ? `style="--img:url('${esc(b.cover).replace(/'/g, "%27")}')"` : "";
+    body = `<span class="sb-body spine${b.cover ? " has-img" : ""}" style="--w:${w};--c:hsl(${h} 38% 30%);--c2:hsl(${(h + 25) % 360} 45% 42%)"><span class="sp-img" ${img}></span><span class="sp-t">${esc(b.title)}</span><span class="sp-a">${esc((b.authors[0] || "").split(" ").pop())}</span></span>`;
+  }
+  return `<button type="button" class="sb" data-open="${b.id}" data-id="${b.id}" title="${esc(b.title)}" aria-label="${esc(label)}" aria-describedby="dndHelp"${hfStyle}>${mark}${body}</button>`;
+}
+
 function renderLibrary() {
   const counts = { reading: 0, want: 0, read: 0 };
   state.books.forEach((b) => counts[b.shelf]++);
-  let list = state.books.filter((b) => b.shelf === libShelf);
-  if (libFilter) {
-    const f = libFilter.toLowerCase();
-    list = list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f));
-  }
-  const sorters = {
-    added: (a, b) => b.addedAt - a.addedAt,
-    title: (a, b) => a.title.localeCompare(b.title, "sk"),
-    author: (a, b) => (a.authors[0] || "").localeCompare(b.authors[0] || "", "sk"),
-    rating: (a, b) => (b.rating || 0) - (a.rating || 0),
-    finished: (a, b) => (b.endDate || "").localeCompare(a.endDate || ""),
-  };
-  list.sort(sorters[libSort] || sorters.added);
+  const f = libFilter.toLowerCase();
+  const zones = libShelf === "all" ? SHELF_ORDER : [libShelf];
+  const tabs = [["all", "Celá knižnica", state.books.length], ...SHELF_ORDER.map((k) => [k, SHELVES[k], counts[k]])];
   $("#main").innerHTML = `
-    <h1>Moje poličky</h1>
+    <h1>Moja knižnica</h1>
     <div class="shelf-tabs" role="group" aria-label="Polička">
-      ${Object.entries(SHELVES).map(([k, v]) => `<button type="button" data-shelftab="${k}" aria-pressed="${k === libShelf}">${v}<span class="count">${counts[k]}</span></button>`).join("")}
+      ${tabs.map(([k, v, n]) => `<button type="button" data-shelftab="${k}" aria-pressed="${k === libShelf}">${v}<span class="count">${n}</span></button>`).join("")}
     </div>
     <div class="lib-tools">
-      <label class="sr" for="libq">Hľadať v poličke</label>
-      <input id="libq" type="search" placeholder="Hľadať v poličke…" value="${esc(libFilter)}">
+      <label class="sr" for="libq">Hľadať v knižnici</label>
+      <input id="libq" type="search" placeholder="Hľadať v knižnici…" value="${esc(libFilter)}">
       <label class="sr" for="libsort">Zoradiť</label>
       <select id="libsort">
-        ${[["added", "Naposledy pridané"], ["title", "Podľa názvu"], ["author", "Podľa autora"], ["rating", "Podľa hodnotenia"], ["finished", "Podľa dočítania"]].map(([k, v]) => `<option value="${k}" ${k === libSort ? "selected" : ""}>${v}</option>`).join("")}
+        ${[["manual", "Moje poradie"], ["added", "Naposledy pridané"], ["title", "Podľa názvu"], ["author", "Podľa autora"], ["rating", "Podľa hodnotenia"], ["finished", "Podľa dočítania"]].map(([k, v]) => `<option value="${k}" ${k === libSort ? "selected" : ""}>${v}</option>`).join("")}
       </select>
+      <div class="seg" role="group" aria-label="Ako sú knihy uložené">
+        <button type="button" data-view="spines" aria-pressed="${shelfView === "spines"}">Chrbtom</button>
+        <button type="button" data-view="covers" aria-pressed="${shelfView === "covers"}">Obálkou</button>
+      </div>
     </div>
-    <div id="libGrid">${list.length ? `<div class="book-grid">${list.map(tile).join("")}</div>` : `<div class="empty"><h3>${libFilter ? "Nič som nenašla" : "Táto polička je prázdna"}</h3><p>${libFilter ? "Skús iné slovo." : "Pridaj knihu a objaví sa tu."}</p>${libFilter ? "" : '<button class="btn" data-act="add">Pridať knihu</button>'}</div>`}</div>`;
+    <p class="hint dnd-hint" id="dndHelp">Knihy môžeš preskladať: myšou ich chyť a potiahni, na mobile podrž prst na knihe a potom ťahaj. Presunom na inú policu zmeníš, či ju čítaš, chceš čítať alebo máš prečítanú. Klávesnicou: Alt + šípky.</p>
+    <div class="case view-${shelfView}">
+      ${zones.map((z) => {
+        let list = shelfBooks(z, LIB_SORTERS[libSort] || LIB_SORTERS.manual);
+        if (f) list = list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f));
+        const empty = f ? "Nič som tu nenašla" : "Prázdna polica – pretiahni sem knihu";
+        return `<section class="case-sec" aria-label="${SHELVES[z]}">
+          <div class="case-head"><span class="plate">${SHELVES[z]}<small>${counts[z]}</small></span></div>
+          <div class="books" data-zone="${z}" data-empty="${esc(empty)}">${list.map(shelfBook).join("")}</div>
+        </section>`;
+      }).join("")}
+    </div>
+    ${state.books.length ? "" : `<div class="empty"><h3>Knižnica je zatiaľ prázdna</h3><p>Pridaj prvú knihu a postaví sa na policu.</p><button class="btn" data-act="add">Pridať knihu</button></div>`}
+    <div id="dndLive" class="sr" aria-live="polite"></div>`;
   const inp = $("#libq");
   inp.oninput = () => { libFilter = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = $("#libq"); n.focus(); n.setSelectionRange(pos, pos); };
   $("#libsort").onchange = (e) => { libSort = e.target.value; renderLibrary(); $("#libsort").focus(); };
+  $$("[data-view]").forEach((btn) => (btn.onclick = () => { shelfView = btn.dataset.view; localStorage.setItem("zalozka:shelfView", shelfView); renderLibrary(); $(`[data-view="${shelfView}"]`).focus(); }));
+  $$(".sb img").forEach((i) => (i.draggable = false));
 }
+
+// pred prvým presunom zapamätá aktuálne zoradenie ako „moje poradie“
+function freezeOrder() {
+  if (libSort === "manual") return;
+  const sorter = LIB_SORTERS[libSort] || LIB_SORTERS.manual;
+  SHELF_ORDER.forEach((s) => shelfBooks(s, sorter).forEach((b, i) => (b.order = i)));
+  libSort = "manual";
+  const sel = $("#libsort"); if (sel) sel.value = "manual";
+}
+
+// uloží nové poradie podľa toho, kde v DOM-e stojí kniha `id`
+function commitMove(id, zoneEl) {
+  const b = book(id); if (!b) return;
+  const zone = zoneEl.dataset.zone;
+  const ids = $$(".sb", zoneEl).map((e) => e.dataset.id);
+  const at = ids.indexOf(id);
+  const full = shelfBooks(zone).filter((x) => x.id !== id);
+  const next = ids.slice(at + 1).map(book).find(Boolean), prev = ids.slice(0, at).reverse().map(book).find(Boolean);
+  let pos = next ? full.indexOf(next) : prev ? full.indexOf(prev) + 1 : full.length;
+  if (pos < 0) pos = full.length;
+  const snap = JSON.stringify(b), from = b.shelf;
+  full.splice(pos, 0, b);
+  full.forEach((x, i) => (x.order = i));
+  if (from !== zone) {
+    setShelf(b, zone);
+    toast(`„${b.title}“ je teraz na polici ${SHELVES[zone]}.`, { label: "Späť", fn: () => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, JSON.parse(snap)); save(); render(); } });
+  } else save();
+  const live = $("#dndLive"); if (live) live.textContent = `${b.title}: polica ${SHELVES[zone]}, ${pos + 1}. miesto.`;
+}
+
+(function bookDrag() {
+  let drag = null, pending = null, swallowClick = false, raf = 0;
+
+  function flip(zones, mutate) {
+    const els = zones.flatMap((z) => $$(".sb", z)).filter((e) => e !== (drag && drag.el));
+    const before = new Map(els.map((e) => [e, e.getBoundingClientRect()]));
+    mutate();
+    if (reduceMotion()) return;
+    els.forEach((e) => {
+      const a = before.get(e), b = e.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+    });
+  }
+
+  function start(el, x, y) {
+    freezeOrder();
+    const r = el.getBoundingClientRect();
+    const ghost = el.cloneNode(true);
+    ghost.removeAttribute("data-open"); ghost.removeAttribute("id");
+    ghost.classList.add("sb-ghost");
+    ghost.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    el.closest(".case").appendChild(ghost);
+    el.classList.add("sb-hole");
+    document.body.classList.add("dragging");
+    drag = { el, ghost, dx: x - r.left, dy: y - r.top, x, y, zone: el.parentElement };
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+    move(x, y);
+    loop();
+  }
+
+  function loop() {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function tick() {
+      if (!drag) return;
+      const edge = 70, y = drag.y;
+      const v = y < edge ? -(edge - y) / 4 : y > innerHeight - edge ? (y - (innerHeight - edge)) / 4 : 0;
+      if (v) { scrollBy(0, v); place(drag.x, drag.y); }
+      raf = requestAnimationFrame(tick);
+    });
+  }
+
+  function move(x, y) {
+    drag.x = x; drag.y = y;
+    drag.ghost.style.transform = `translate(${x - drag.dx - parseFloat(drag.ghost.style.left)}px,${y - drag.dy - parseFloat(drag.ghost.style.top)}px) rotate(-3deg) scale(1.06)`;
+    place(x, y);
+  }
+
+  function place(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    const zone = hit && hit.closest(".books");
+    if (!zone) return;
+    const items = $$(".sb", zone).filter((e) => e !== drag.el);
+    let ref = null, after = false;
+    const row = items.filter((e) => { const r = e.getBoundingClientRect(); return y >= r.top - 40 && y <= r.bottom + 30; });
+    if (row.length) {
+      let best = Infinity;
+      row.forEach((e) => { const r = e.getBoundingClientRect(); const d = Math.abs(x - (r.left + r.width / 2)); if (d < best) { best = d; ref = e; after = x > r.left + r.width / 2; } });
+    } else if (items.length) {
+      const first = items[0].getBoundingClientRect();
+      if (y < first.top) { ref = items[0]; after = false; } else { ref = items[items.length - 1]; after = true; }
+    }
+    const target = ref ? (after ? ref.nextSibling : ref) : null;
+    if (drag.el.parentElement === zone && (target === drag.el || drag.el.nextSibling === target)) return;
+    const zones = [...new Set([drag.el.parentElement, zone])];
+    flip(zones, () => zone.insertBefore(drag.el, target));
+    zones.forEach((z) => z.classList.toggle("is-empty", !$(".sb", z)));
+  }
+
+  function end(cancel) {
+    cancelAnimationFrame(raf);
+    if (!drag) return;
+    const { el, ghost } = drag;
+    const r = el.getBoundingClientRect();
+    document.body.classList.remove("dragging");
+    const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
+    if (reduceMotion()) done();
+    else {
+      const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 160, easing: "ease-out" });
+      a.onfinish = done;
+    }
+    const moved = !cancel;
+    const id = el.dataset.id, zone = el.parentElement;
+    drag = null;
+    swallowClick = true; setTimeout(() => (swallowClick = false), 50);
+    if (moved) { commitMove(id, zone); setTimeout(() => { if (route() === "kniznica") { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 180); }
+  }
+
+  // myš
+  document.addEventListener("mousedown", (e) => {
+    const el = e.button === 0 && e.target.closest(".books .sb"); if (!el) return;
+    e.preventDefault();
+    pending = { el, x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (drag) { move(e.clientX, e.clientY); return; }
+    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 6) { start(pending.el, e.clientX, e.clientY); pending = null; }
+  });
+  document.addEventListener("mouseup", () => {
+    if (drag) end(false);
+    else if (pending) { pending.el.focus(); }
+    pending = null;
+  });
+
+  // prst: podržať a potom ťahať (krátke ťuknutie otvorí knihu, potiahnutie hneď posúva stránku)
+  let timer = 0;
+  document.addEventListener("touchstart", (e) => {
+    const el = e.target.closest(".books .sb"); if (!el || e.touches.length > 1) return;
+    const t = e.touches[0];
+    pending = { el, x: t.clientX, y: t.clientY };
+    el.classList.add("sb-press");
+    timer = setTimeout(() => { if (pending) { el.classList.remove("sb-press"); start(pending.el, pending.x, pending.y); pending = null; } }, 380);
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    const t = e.touches[0];
+    if (drag) { e.preventDefault(); move(t.clientX, t.clientY); return; }
+    if (pending && Math.hypot(t.clientX - pending.x, t.clientY - pending.y) > 10) { clearTimeout(timer); pending.el.classList.remove("sb-press"); pending = null; }
+  }, { passive: false });
+  const touchEnd = (cancel) => (e) => {
+    clearTimeout(timer);
+    if (pending) { pending.el.classList.remove("sb-press"); pending = null; }
+    if (drag) { e.preventDefault(); end(cancel); }
+  };
+  document.addEventListener("touchend", touchEnd(false), { passive: false });
+  document.addEventListener("touchcancel", touchEnd(true), { passive: false });
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest(".books .sb")) e.preventDefault(); });
+  document.addEventListener("click", (e) => { if (swallowClick && e.target.closest(".sb")) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && drag) end(true); });
+
+  // klávesnica: Alt + ←/→ posúva v rámci police, Alt + ↑/↓ na inú policu
+  document.addEventListener("keydown", (e) => {
+    const el = e.altKey && e.target.closest && e.target.closest(".books .sb"); if (!el) return;
+    const zone = el.parentElement, zs = $$(".books");
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault(); freezeOrder();
+      const sib = e.key === "ArrowLeft" ? el.previousElementSibling : el.nextElementSibling; if (!sib) return;
+      zone.insertBefore(el, e.key === "ArrowLeft" ? sib : sib.nextSibling);
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault(); freezeOrder();
+      const to = zs[zs.indexOf(zone) + (e.key === "ArrowUp" ? -1 : 1)]; if (!to) return;
+      to.appendChild(el);
+    } else return;
+    const id = el.dataset.id;
+    commitMove(id, el.parentElement);
+    renderLibrary();
+    const n = $(`.sb[data-id="${id}"]`); n && n.focus();
+  });
+})();
 
 function renderStats() {
   const years = new Set([new Date().getFullYear()]);
