@@ -28,9 +28,13 @@ Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presun�
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
 ## Odporučiť knihu kamarátke
-V detaile knihy ťukni na **Odporučiť kamarátke**, dopíš pár slov a pošli odkaz (WhatsApp, Messenger, SMS…). Keď ho kamarátka otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku. Netreba nič nastavovať v Supabase. Vlastná fotka obálky sa do odkazu nezmestí, posiela sa iba obálka z internetu.
+V detaile knihy ťukni na **Odporučiť kamarátke**.
+- **Priamo v appke** (ty aj kamarátka ste prihlásené): vyber kamarátku alebo napíš jej e-mail, ktorým sa prihlasuje. Kniha sa jej ukáže na úvode v časti „Odporúčania pre teba“. Appka si kamarátku zapamätá, nabudúce ju len ťukneš.
+  Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `odporucania.sql` **→ Run**.
+- **Odkazom** (kamarátka Záložku ešte nemá): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
 
 ## Súbory
+- `odporucania.sql` – databáza pre odporúčania v appke
 - `index.html` – kostra stránky
 - `styles.css` – vzhľad a témy
 - `scenes.js` – animácie (draky, ruže, lupa, netopiere) a oslavy po dočítaní

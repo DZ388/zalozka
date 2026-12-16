@@ -326,6 +326,8 @@ function renderHome() {
     </div>
   </section>
 
+  ${inboxHTML()}
+
   <section class="section" aria-labelledby="h-reading">
     <div class="section-head"><h2 id="h-reading">Práve čítam</h2>${reading.length ? `<a class="btn quiet small" href="#kniznica" data-shelf="reading">Všetky (${reading.length})</a>` : ""}</div>
     ${reading.length ? `<div class="reading-list">${reading.slice(0, 6).map(readingCard).join("")}</div>` : `
@@ -796,17 +798,29 @@ function bindDetail(b) {
   };
 }
 
-/* ---------- odporúčanie knihy kamarátke (odkaz, ktorý sa pošle cez WhatsApp, Messenger…) ---------- */
+/* ---------- odporúčanie knihy kamarátke: priamo v appke (prihlásené) alebo odkazom ---------- */
 const REC_KEY = "zalozka:odporucanie";
 const APP_URL = location.origin + location.pathname;
 const b64enc = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64dec = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
 const clip = (v, n) => String(v ?? "").slice(0, n);
-function recLink(b, from, note) {
-  const r = { t: clip(b.title, 200), a: (b.authors || []).slice(0, 4).map((x) => clip(x, 80)), p: b.pages || 0, y: clip(b.year, 10), i: clip(b.isbn, 20), k: clip(b.key, 120), s: clip(b.src, 20), f: clip(from, 40), n: clip(note, 300) };
-  // vlastná fotka obálky je priveľká do odkazu, posielam iba obálky z internetu
+const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+// krátky zápis knihy, ktorý sa posiela kamarátke
+function bookPayload(b) {
+  const r = { t: clip(b.title, 200), a: (b.authors || []).slice(0, 4).map((x) => clip(x, 80)), p: b.pages || 0, y: clip(b.year, 10), i: clip(b.isbn, 20), k: clip(b.key, 120), s: clip(b.src, 20) };
+  // vlastná fotka obálky je priveľká, posielam iba obálky z internetu
   if (/^https:\/\//.test(b.cover || "") && b.cover.length < 400) r.c = b.cover;
-  return `${APP_URL}?odporuc=${b64enc(JSON.stringify(r))}`;
+  return r;
+}
+// prijatú knihu (od kohokoľvek) beriem ako cudzie dáta: orežem a skontrolujem
+function normBook(r) {
+  r = r || {};
+  return { title: clip(r.t, 200), authors: Array.isArray(r.a) ? r.a.filter((x) => typeof x === "string").map((x) => clip(x, 80)) : [], cover: typeof r.c === "string" && /^https:\/\//.test(r.c) ? r.c : "",
+    pages: Math.max(0, Math.min(20000, Number(r.p) || 0)), year: clip(r.y, 10), isbn: clip(r.i, 20), key: r.k ? clip(r.k, 120) : "", src: clip(r.s, 20) || "manual" };
+}
+const findSame = (rb) => state.books.find((b) => (rb.key && b.key === rb.key) || (rb.isbn && b.isbn === rb.isbn) || b.title.toLowerCase() === rb.title.toLowerCase());
+function recLink(b, from, note) {
+  return `${APP_URL}?odporuc=${b64enc(JSON.stringify({ ...bookPayload(b), f: clip(from, 40), n: clip(note, 300) }))}`;
 }
 function readRecFromUrl() {
   const u = new URL(location.href), raw = u.searchParams.get("odporuc");
@@ -820,26 +834,61 @@ function readRecFromUrl() {
 }
 function pendingRec() { try { return JSON.parse(localStorage.getItem(REC_KEY) || "null"); } catch { return null; } }
 
+// pridať odporúčanú knihu na poličku a zapamätať si, kto ju odporučil
+function acceptRec(rb, shelf, recBy) {
+  const same = findSame(rb);
+  if (same) { if (!same.recBy) { same.recBy = recBy; save(); } render(); toast(`„${same.title}“ už máš na poličke ${SHELVES[same.shelf]}.`); return; }
+  addBook(rb, shelf);
+  const nb = state.books[0];
+  if (nb && nb.title === rb.title) { nb.recBy = recBy; save(); render(); }
+}
+
 function openRecommend(id) {
   const b = book(id); if (!b) return;
   const d = $("#miniDlg"), s = state.settings;
+  const cloud = store === CloudStore;
+  const friends = Array.isArray(s.friends) ? s.friends : [];
   const suggested = b.shelf === "read" && b.review ? b.review.slice(0, 300) : "";
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2>Odporučiť kamarátke</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <form class="sheet-body" id="recForm">
       <p class="muted" style="margin-bottom:14px">${esc(b.title)}${b.authors.length ? ` · ${esc(b.authors.join(", "))}` : ""}</p>
-      <label>Tvoje meno<input id="recFrom" value="${esc(s.name)}" autocomplete="given-name" required maxlength="40" placeholder="Aby vedela, od koho to je"></label>
+      ${cloud ? `
+        ${friends.length ? `<fieldset class="friends"><legend>Komu?</legend><div class="row">${friends.map((f, i) => `<button type="button" class="chip-btn" data-friend="${i}" aria-pressed="false">${esc(f.name || f.email)}</button>`).join("")}</div></fieldset>` : ""}
+        <label${friends.length ? ' style="margin-top:10px"' : ""}>${friends.length ? "alebo e-mail inej kamarátky" : "E-mail kamarátky"}<input id="recTo" type="email" autocomplete="off" placeholder="ten, ktorým sa prihlasuje do Záložky"></label>
+        <label style="margin-top:12px" id="recToNameL" hidden>Ako sa volá? <span class="muted" style="font-weight:400">(zapamätám si ju)</span><input id="recToName" maxlength="40"></label>` : ""}
+      <label style="margin-top:12px">Tvoje meno<input id="recFrom" value="${esc(s.name)}" autocomplete="given-name" required maxlength="40" placeholder="Aby vedela, od koho to je"></label>
       <label style="margin-top:12px">Prečo by si ju mala prečítať? <span class="muted" style="font-weight:400">(nepovinné)</span><textarea id="recNote" maxlength="300" placeholder="Toto si musíš prečítať! Nevedela som sa odtrhnúť…">${esc(suggested)}</textarea></label>
-      <button class="btn" style="width:100%;margin-top:16px">${navigator.share ? "Poslať odkaz" : "Kopírovať odkaz"}</button>
-      <p class="hint">Kamarátka dostane odkaz. Keď ho otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku Chcem si prečítať.</p>
+      <p class="hint" id="recMsg" role="alert"></p>
+      ${cloud ? `<button class="btn" style="width:100%;margin-top:12px" id="recSend">Poslať v Záložke</button>
+        <button type="button" class="btn quiet small" style="margin-top:8px" id="recLinkBtn">Nemá Záložku? Poslať odkazom</button>
+        <p class="hint">Kamarátka ju uvidí na úvode Záložky, keď sa prihlási.</p>`
+      : `<button class="btn" style="width:100%;margin-top:12px" id="recLinkBtn" type="button">${navigator.share ? "Poslať odkaz" : "Kopírovať odkaz"}</button>
+        <p class="hint">Kamarátka dostane odkaz. Keď ho otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku Chcem si prečítať.</p>`}
       <div id="recOut" hidden style="margin-top:12px"><label>Odkaz na poslanie<input id="recUrl" readonly></label></div>
     </form>`;
-  $("#recForm", d).onsubmit = async (e) => {
-    e.preventDefault();
+  const msg = $("#recMsg", d), to = $("#recTo", d), toNameL = $("#recToNameL", d);
+  let picked = null;
+  const fields = () => {
     const from = $("#recFrom", d).value.trim(), note = $("#recNote", d).value.trim();
-    if (from && from !== s.name && !s.name) { s.name = from; save(); }
+    if (from && !s.name) { s.name = from; save(); }
+    return { from, note };
+  };
+  $$("[data-friend]", d).forEach((x) => (x.onclick = () => {
+    const f = friends[+x.dataset.friend];
+    picked = picked === f ? null : f;
+    $$("[data-friend]", d).forEach((y) => y.setAttribute("aria-pressed", String(picked && y === x)));
+    if (picked) { to.value = ""; toNameL.hidden = true; }
+  }));
+  if (to) to.oninput = () => {
+    if (to.value) { picked = null; $$("[data-friend]", d).forEach((y) => y.setAttribute("aria-pressed", "false")); }
+    toNameL.hidden = !isEmail(to.value.trim()) || friends.some((f) => f.email === to.value.trim().toLowerCase());
+  };
+  $("#recLinkBtn", d).onclick = async () => {
+    const { from, note } = fields();
+    if (!from) { msg.textContent = "Napíš svoje meno, aby vedela, od koho to je."; $("#recFrom", d).focus(); return; }
     const url = recLink(b, from, note);
-    const text = `${from ? from + " ti odporúča" : "Odporúčam ti"} knihu „${b.title}“${b.authors.length ? ` (${b.authors.join(", ")})` : ""}. 📚${note ? `\n„${note}“` : ""}\nPridaj si ju do Záložky:`;
+    const text = `${from} ti odporúča knihu „${b.title}“${b.authors.length ? ` (${b.authors.join(", ")})` : ""}. 📚${note ? `\n„${note}“` : ""}\nPridaj si ju do Záložky:`;
     if (navigator.share) {
       try { await navigator.share({ title: `Prečítaj si „${b.title}“`, text, url }); d.close(); toast("Odporúčanie odoslané."); return; }
       catch (err) { if (err && err.name === "AbortError") return; }
@@ -849,18 +898,81 @@ function openRecommend(id) {
     try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Odkaz skopírovaný. Vlož ho kamarátke do správy."); }
     catch { toast("Skopíruj odkaz z políčka a pošli ho kamarátke."); }
   };
+  $("#recForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    if (!cloud) return $("#recLinkBtn", d).click();
+    const { from, note } = fields();
+    const email = picked ? picked.email : to.value.trim().toLowerCase();
+    if (!email) { msg.textContent = "Vyber kamarátku alebo napíš jej e-mail."; to.focus(); return; }
+    if (!isEmail(email)) { msg.textContent = "Toto nevyzerá ako e-mail."; to.focus(); return; }
+    const btn = $("#recSend", d); btn.disabled = true; msg.textContent = "Posielam…";
+    try {
+      const { data, error } = await sb.rpc("send_recommendation", { to_email: email, from_name: from, book: bookPayload(b), note });
+      if (error) throw error;
+      if (data === "ok") {
+        if (!friends.some((f) => f.email === email)) { s.friends = [...friends, { email, name: ($("#recToName", d).value || "").trim() }]; save(); }
+        const name = picked ? picked.name : ($("#recToName", d).value || "").trim();
+        d.close(); toast(`Odporúčanie poslané${name ? ` (${name})` : ""}.`); return;
+      }
+      msg.textContent = data === "no_account" ? "Kamarátka s týmto e-mailom ešte nemá Záložku. Pošli jej radšej odkaz (tlačidlo nižšie)."
+        : data === "self" ? "To si ty 🙂 Napíš e-mail kamarátky." : data === "too_many" ? "Dnes si poslala veľa odporúčaní. Skús zajtra." : "Nepodarilo sa poslať. Skús to znova.";
+    } catch (err) {
+      console.error(err);
+      msg.textContent = /function|schema|does not exist|404/i.test(String(err.message || err.code || "")) ? "Posielanie v appke ešte nie je zapnuté (chýba odporucania.sql v Supabase). Zatiaľ pošli odkaz." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
+    }
+    btn.disabled = false;
+  };
   d.showModal();
-  (s.name ? $("#recNote", d) : $("#recFrom", d)).focus();
+  (cloud && !friends.length ? to : s.name ? $("#recNote", d) : $("#recFrom", d)).focus();
 }
 
+// schránka: odporúčania, ktoré mi poslali kamarátky v appke
+let inbox = [];
+async function loadInbox(announce) {
+  if (store !== CloudStore || !user) return;
+  try {
+    const { data, error } = await sb.from("recommendations").select("id, from_name, book, note, created_at").eq("to_user", user.id).eq("status", "new").order("created_at", { ascending: false }).limit(30);
+    if (error) throw error;
+    const before = inbox.map((r) => r.id).join();
+    inbox = data || [];
+    if (inbox.map((r) => r.id).join() !== before) {
+      if (route() === "domov" && state.settings.onboarded) renderHome();
+      if (announce && inbox.length) toast(inbox.length === 1 ? `${inbox[0].from_name || "Kamarátka"} ti odporučila knihu.` : `Máš ${inbox.length} nové odporúčania kníh.`);
+    }
+  } catch (e) { console.warn("Odporúčania sa nenačítali", e); }
+}
+addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadInbox(true); });
+function inboxHTML() {
+  if (!inbox.length) return "";
+  return `<section class="section" aria-labelledby="h-inbox">
+    <div class="section-head"><h2 id="h-inbox">Odporúčania pre teba</h2></div>
+    <div class="inbox">${inbox.map((r) => { const rb = normBook(r.book); return `<article class="card inbox-item">
+      ${coverHTML(rb)}
+      <div>
+        <p class="muted" style="margin:0 0 4px;font-size:14px"><b>${esc(r.from_name || "Kamarátka")}</b> ti odporúča</p>
+        <h3>${esc(rb.title)}</h3>
+        <div class="author">${esc(rb.authors.join(", ") || "Neznámy autor")}</div>
+        ${r.note ? `<blockquote class="rec-note">„${esc(r.note)}“</blockquote>` : ""}
+        <div class="row" style="margin-top:12px"><button class="btn small" data-inbox-add="${r.id}">Chcem si prečítať</button><button class="btn quiet small" data-inbox-no="${r.id}">Nie, ďakujem</button></div>
+      </div></article>`; }).join("")}</div></section>`;
+}
+async function answerInbox(id, add) {
+  const r = inbox.find((x) => String(x.id) === String(id)); if (!r) return;
+  inbox = inbox.filter((x) => x !== r);
+  if (add) acceptRec(normBook(r.book), "want", { from: clip(r.from_name, 40), note: clip(r.note, 300), at: Date.now() });
+  else { renderHome(); toast("Odporúčanie skryté."); }
+  try { const { error } = await sb.from("recommendations").update({ status: add ? "added" : "dismissed" }).eq("id", r.id); if (error) throw error; }
+  catch (e) { console.error(e); }
+}
+
+// odporúčanie, ktoré prišlo odkazom
 function showIncomingRec() {
   const r = pendingRec(); if (!r) return;
   const d = $("#miniDlg"); if (d.open || $("dialog[open]")) return;
   localStorage.removeItem(REC_KEY);
-  const cover = typeof r.c === "string" && /^https:\/\//.test(r.c) ? r.c : "";
-  const rb = { title: clip(r.t, 200), authors: Array.isArray(r.a) ? r.a.filter((x) => typeof x === "string").map((x) => clip(x, 80)) : [], cover, pages: Math.max(0, Math.min(20000, Number(r.p) || 0)), year: clip(r.y, 10), isbn: clip(r.i, 20), key: r.k ? clip(r.k, 120) : "", src: clip(r.s, 20) || "manual" };
+  const rb = normBook(r);
   const from = clip(r.f, 40), note = clip(r.n, 300);
-  const exists = state.books.find((b) => (rb.key && b.key === rb.key) || (rb.isbn && b.isbn === rb.isbn) || b.title.toLowerCase() === rb.title.toLowerCase());
+  const exists = findSame(rb);
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2>${from ? `${esc(from)} ti odporúča knihu` : "Odporúčanie knihy"}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <div class="sheet-body">
@@ -868,17 +980,11 @@ function showIncomingRec() {
       ${note ? `<blockquote class="rec-note">„${esc(note)}“${from ? `<cite>— ${esc(from)}</cite>` : ""}</blockquote>` : ""}
       ${exists ? `<p class="hint">Túto knihu už máš na poličke ${esc(SHELVES[exists.shelf])}.</p><button class="btn" style="width:100%;margin-top:14px" id="recOpen">Otvoriť knihu</button>`
         : `<div class="row" style="margin-top:16px"><button class="btn" id="recWant">Chcem si ju prečítať</button><button class="btn ghost" id="recRead">Začnem čítať hneď</button></div>`}
-      <button class="btn quiet small" style="margin-top:10px" value="close" id="recLater">Teraz nie</button>
+      <button class="btn quiet small" style="margin-top:10px" id="recLater">Teraz nie</button>
     </div>`;
   const recBy = { from, note, at: Date.now() };
-  const add = (shelf) => {
-    d.close();
-    addBook(rb, shelf);
-    const nb = state.books[0];
-    if (nb && nb.title === rb.title) { nb.recBy = recBy; save(); render(); }
-  };
   if (exists) $("#recOpen", d).onclick = () => { if (!exists.recBy) { exists.recBy = recBy; save(); } d.close(); openBook(exists.id); };
-  else { $("#recWant", d).onclick = () => add("want"); $("#recRead", d).onclick = () => add("reading"); }
+  else { $("#recWant", d).onclick = () => { d.close(); acceptRec(rb, "want", recBy); }; $("#recRead", d).onclick = () => { d.close(); acceptRec(rb, "reading", recBy); }; }
   $("#recLater", d).onclick = () => d.close();
   d.showModal();
 }
@@ -1033,6 +1139,8 @@ document.addEventListener("click", async (e) => {
   const ds = t.dataset;
   if (ds.open) { e.preventDefault(); $("#addDlg").open && $("#addDlg").close(); openBook(ds.open); }
   else if (ds.recommend) openRecommend(ds.recommend);
+  else if (ds.inboxAdd) answerInbox(ds.inboxAdd, true);
+  else if (ds.inboxNo) answerInbox(ds.inboxNo, false);
   else if (ds.progress) openProgress(ds.progress);
   else if (ds.finish) finishBook(ds.finish);
   else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
@@ -1111,6 +1219,7 @@ async function startCloud(local) {
     state = { ...defaults(), ...(local || {}) };
   }
   applyTheme(); render();
+  loadInbox(true);
 }
 function setNewPassword() {
   const d = $("#miniDlg");
