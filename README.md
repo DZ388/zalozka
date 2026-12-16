@@ -27,6 +27,9 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Odporučiť knihu kamarátke
+V detaile knihy ťukni na **Odporučiť kamarátke**, dopíš pár slov a pošli odkaz (WhatsApp, Messenger, SMS…). Keď ho kamarátka otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku. Netreba nič nastavovať v Supabase. Vlastná fotka obálky sa do odkazu nezmestí, posiela sa iba obálka z internetu.
+
 ## Súbory
 - `index.html` – kostra stránky
 - `styles.css` – vzhľad a témy
