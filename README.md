@@ -41,3 +41,6 @@ V detaile knihy ťukni na **Odporučiť kamarátke**.
 - `app.js` – logika appky
 - `config.js` – nastavenie prihlasovania
 - `supabase.sql` – databáza pre prihlasovanie
+
+## Textúry dreva
+Textúry v priečinku `img/` (drevo-*.jpg) sú z [Poly Haven](https://polyhaven.com) (CC0, voľné dielo), farebne upravené pre jednotlivé témy.

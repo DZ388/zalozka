@@ -396,13 +396,59 @@ function shelfBook(b) {
   if (shelfView === "covers") {
     body = `<span class="sb-body face">${coverHTML(b)}</span>`;
   } else {
-    const w = Math.round(Math.max(24, Math.min(58, 16 + (b.pages || 260) / 16)));
+    const w = Math.round(Math.max(26, Math.min(60, 18 + (b.pages || 260) / 15)));
     const hf = (0.8 + (hueOf(b.id) % 21) / 100).toFixed(2);
     hfStyle = ` style="--hf:${hf}"`;
-    const img = b.cover ? `style="--img:url('${esc(b.cover).replace(/'/g, "%27")}')"` : "";
-    body = `<span class="sb-body spine${b.cover ? " has-img" : ""}" style="--w:${w};--c:hsl(${h} 38% 30%);--c2:hsl(${(h + 25) % 360} 45% 42%)"><span class="sp-img" ${img}></span><span class="sp-t">${esc(b.title)}</span><span class="sp-a">${esc((b.authors[0] || "").split(" ").pop())}</span></span>`;
+    const [bg, ink] = spineColors(b);
+    const v = hueOf(b.title + "v") % 3;
+    const author = (b.authors[0] || "").split(" ").pop();
+    const long = b.title.length > 16 ? " long" : "";
+    body = `<span class="sb-body spine v${v}${w < 36 ? " thin" : ""}${long}" style="--w:${w};--c:${bg};--ink:${ink}"><span class="sp-t"><span>${esc(b.title)}</span></span>${author ? `<span class="sp-a">${esc(author)}</span>` : ""}<span class="sp-logo"></span></span>`;
   }
   return `<button type="button" class="sb" data-open="${b.id}" data-id="${b.id}" title="${esc(b.title)}" aria-label="${esc(label)}" aria-describedby="dndHelp"${hfStyle}>${mark}${body}</button>`;
+}
+
+/* farba chrbta: z obálky (ak to server obrázka dovolí), inak klasická farba knižnej väzby */
+const BINDINGS = [["#5b1a1e", "#f0dcae"], ["#1d2e4a", "#e9d8a6"], ["#21402f", "#eadbb0"], ["#c9a24a", "#2a1d0c"], ["#e8dfcc", "#3a2a1a"], ["#151515", "#e3c36f"], ["#2f5d62", "#f4ead2"], ["#7a3b1d", "#f3e2bd"], ["#40304f", "#eadcc0"], ["#8c1c13", "#f6e7c1"], ["#d8c3a5", "#4a2c18"], ["#3c3c3c", "#f1e6cf"]];
+function spineColors(b) {
+  if (b.spine && b.spine.bg) return [b.spine.bg, b.spine.ink];
+  return BINDINGS[hueOf(b.title + (b.authors[0] || "")) % BINDINGS.length];
+}
+const spineTried = new Set();
+let spineSaveT;
+function paintSpines() {
+  state.books.filter((b) => b.cover && !(b.spine && b.spine.src === b.cover) && !spineTried.has(b.cover)).forEach((b) => {
+    spineTried.add(b.cover);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => {
+      try {
+        if (img.naturalWidth < 20) return;
+        const c = document.createElement("canvas"); c.width = 24; c.height = 36;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 36);
+        const d = x.getImageData(0, 0, 24, 36).data;
+        const buckets = new Map();
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], bl = d[i + 2];
+          const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+          const key = (r >> 5) * 64 + (g >> 5) * 8 + (bl >> 5);
+          const e = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0, w: 0 };
+          const wgt = 1 + ((mx - mn) / 255) * 1.5; // farebnejšie pixely majú väčšiu váhu
+          e.n++; e.w += wgt; e.r += r; e.g += g; e.b += bl; buckets.set(key, e);
+        }
+        const top = [...buckets.values()].sort((a, z) => z.w - a.w)[0];
+        let r = top.r / top.n, g = top.g / top.n, bl = top.b / top.n;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
+        const ink = lum > 0.58 ? "#1f1a16" : "#f6ecd6";
+        const hex = "#" + [r, g, bl].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+        b.spine = { bg: hex, ink, src: b.cover };
+        clearTimeout(spineSaveT); spineSaveT = setTimeout(save, 1500);
+        $$(`.sb[data-id="${b.id}"] .spine`).forEach((el) => { el.style.setProperty("--c", hex); el.style.setProperty("--ink", ink); });
+      } catch (e) { /* server obrázka nedovolil čítať farby */ }
+    };
+    img.src = b.cover + (b.cover.includes("?") ? "&" : "?") + "zf=1";
+  });
 }
 
 function renderLibrary() {
@@ -447,6 +493,7 @@ function renderLibrary() {
   $("#libsort").onchange = (e) => { libSort = e.target.value; renderLibrary(); $("#libsort").focus(); };
   $$("[data-view]").forEach((btn) => (btn.onclick = () => { shelfView = btn.dataset.view; localStorage.setItem("zalozka:shelfView", shelfView); renderLibrary(); $(`[data-view="${shelfView}"]`).focus(); }));
   $$(".sb img").forEach((i) => (i.draggable = false));
+  if (shelfView === "spines") paintSpines();
 }
 
 // pred prvým presunom zapamätá aktuálne zoradenie ako „moje poradie“
