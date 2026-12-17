@@ -51,6 +51,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - Pri zapnutí dostaneš štartovací balík: 20 kreditov za každú už dočítanú knihu (najviac 1 000).
 - Skrinky a ich drevo či farba sú zadarmo (ceruzka v rohu skrinky, tlačidlo **Pridať skrinku**). Dekorácie aj knihy presúvaš ťahaním.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `kredity.sql` **→ Run**. Ceny dekorácií sa dajú zmeniť v tom istom súbore.
+- Testovanie obchodu (len správkyňa): spusti aj `admin-kredity.sql`. Potom v **Nastavenia → Účet → Testovacie kredity** si pripíšeš +1 000 / +5 000 / +20 000 kreditov alebo ich vynuluješ.
 
 ## Spoločná databáza kníh (so schvaľovaním)
 - Keď niekto pridá knihu ručne (prepínač „Poslať knihu aj do spoločnej databázy“), nahrá vlastnú obálku alebo klikne v detaile knihy na **Opraviť údaje knihy**, uloží sa **návrh**. U neho sa zmena prejaví hneď, ostatným až po schválení.
@@ -64,6 +65,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 ## Súbory
 - `databaza.sql` – spoločná databáza kníh, návrhy, správkyne a úložisko obálok
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
+- `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke

@@ -14,13 +14,8 @@
   };
   const photoUrl = (g, w) => `https://images.unsplash.com/${PHOTOS[g].id}?auto=format&fit=crop&w=${w}&q=72`;
 
-  // Distant dragon silhouette (dark, soft-edged so it sits inside the photo's fog)
-  const DRAGON = `<svg viewBox="0 0 400 200" xmlns="http://www.w3.org/2000/svg" fill="#0b0a12">
-    <path class="wing-a" d="M215 100C200 60 172 30 128 8c12 22 10 36 0 46-10-12-30-18-52-18 16 14 18 28 10 38-12-6-28-6-44-2 32 16 104 30 173 32z" opacity=".85"/>
-    <path d="M345 74c-10-8-22-14-35-14-10-2-18 2-24 8-10 10-18 24-34 30-20 6-42 0-62 2-30 4-60 18-90 22-30 4-60-4-82-14l-10 4c28 16 64 26 96 22 34-4 66-10 92-12 26 0 48-4 66-16 14-10 26-20 38-24 12-2 24 0 36-2z"/>
-    <path d="M18 108 0 98l6 14-6 12 20-8zM236 116c2 14-4 24 4 30h8c-4-8 2-18 0-30zM150 122c-2 16-10 24 0 30l8-2c-4-8 4-18 4-30zM300 62l-18-20 12 19zM309 60l-10-22 6 22z"/>
-    <path class="wing-b" d="M228 102c8-40 2-72-14-98-6 20-16 30-32 34 2 16-4 26-16 30 2 12-4 20-14 26 26 6 50 8 76 8z"/>
-  </svg>`;
+  // Realistic dragon: 3D render (CC0 model by Grab3D) baked into an 8-frame wing-beat sprite (img/drak.webp)
+  const DRAGON = `<div class="drake"></div>`;
 
   function el(cls, style, html) {
     const d = document.createElement("div");

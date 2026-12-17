@@ -99,7 +99,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ===== Top bar & navigation ===== */
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--brand);font-family:var(--font-head);font-weight:700;font-size:22px;margin-right:auto}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--brand);font-family:var(--font-head);font-weight:700;font-size:22px;flex:1 1 0;min-width:max-content}
+.top-right{flex:1 1 0;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 html[data-genre=horror] .brand span{font-family:"Creepster",cursive;font-weight:400;letter-spacing:.04em;color:var(--accent);font-size:26px}
 html[data-genre=romance] .brand span{font-family:"Dancing Script",cursive;font-size:28px}
 .tabs{display:flex;gap:4px;align-items:center}
@@ -107,7 +108,8 @@ html[data-genre=romance] .brand span{font-family:"Dancing Script",cursive;font-s
 .tabs svg{width:20px;height:20px;fill:currentColor;flex:none}
 .tabs a:hover{color:var(--ink);background:var(--surface-2)}
 .tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
-.tabs .add-btn{background:var(--accent);color:var(--accent-ink);margin:0 6px;box-shadow:var(--shadow)}
+.tabs .add-btn{background:var(--accent);color:var(--accent-ink);margin:0 10px;box-shadow:var(--shadow)}
+@media (min-width:761px) and (max-width:1120px){.tabs a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tabs a{padding:8px 12px}}
 .tabs .add-btn:hover{filter:brightness(1.07)}
 .icon-btn{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;font-size:18px;flex:none}
 .icon-btn:hover{background:var(--surface-2)}
@@ -116,12 +118,14 @@ html[data-genre=romance] .brand span{font-family:"Dancing Script",cursive;font-s
 @media (max-width:760px){
   .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
   .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);gap:0}
-  .tabs a,.tabs button{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 4px;border-radius:12px;flex:1;max-width:84px;min-height:54px;justify-content:center}
+  .tabs a,.tabs button{flex-direction:column;gap:2px;font-size:10.5px;letter-spacing:-.01em;padding:6px 1px;border-radius:12px;flex:1 1 0;min-width:0;max-width:84px;min-height:54px;justify-content:center}
+  .tabs a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tabs a[aria-current=page]{background:none;color:var(--accent)}
-  .tabs .add-btn{flex:none;width:56px;height:56px;min-height:56px;border-radius:50%;margin:-22px 4px 0;padding:0}
+  .tabs .add-btn{flex:none;width:54px;height:54px;min-height:54px;border-radius:50%;margin:-22px 4px 0;padding:0}
   .tabs .add-btn span{display:none}
   .tabs .add-btn svg{width:28px;height:28px}
 }
+@media (max-width:400px){.tabs a{font-size:9.6px;letter-spacing:-.02em}.tabs .add-btn{width:50px;height:50px;min-height:50px;margin:-20px 2px 0}}
 @media (min-width:761px){body{padding-bottom:40px}}
 
 /* ===== Layout ===== */
@@ -395,12 +399,11 @@ html[data-genre=romance] .mist{display:none}
 @keyframes ffMove{to{transform:translate(var(--dx),var(--dy))}}
 @keyframes ffBlink{0%,100%{opacity:.15}50%{opacity:1}}
 
-.dragon{position:absolute;left:0;top:0;width:360px;height:180px;animation:fly linear infinite;filter:blur(.6px)}
-.dragon.far{opacity:.8}
-.dragon .wing-a{transform-origin:215px 102px;animation:flapA 1.1s ease-in-out infinite}
-.dragon .wing-b{transform-origin:228px 102px;animation:flapB 1.1s ease-in-out infinite}
-@keyframes flapA{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(10deg) scaleY(.3)}}
-@keyframes flapB{0%,100%{transform:rotate(0) scaleY(1)}50%{transform:rotate(-6deg) scaleY(-.55)}}
+.dragon{position:absolute;left:0;top:0;width:300px;height:258px;animation:fly linear infinite}
+.dragon .drake{width:100%;height:100%;background:url("img/drak.webp") 0 0/800% 100% no-repeat;animation:beat .95s steps(8) infinite}
+.dragon.far .drake{filter:brightness(.5) saturate(.55) contrast(.88) blur(.7px)}
+.dragon.far{opacity:.72}
+@keyframes beat{to{background-position:114.2857% 0}}
 @keyframes fly{0%,30%{transform:translate(-380px,var(--y0)) scale(var(--s))}65%{transform:translate(45vw,calc(var(--y0) - 40px)) scale(var(--s))}100%{transform:translate(calc(100vw + 380px),calc(var(--y0) + 10px)) scale(var(--s))}}
 
 .bokeh{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,200,215,.25) 55%,transparent 70%);filter:blur(2px);animation:bokeh ease-in-out infinite alternate}
@@ -444,7 +447,7 @@ html[data-genre=romance] .mist{display:none}
 @keyframes gflash{15%{opacity:1}100%{opacity:0}}
 .spark{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:#fff3c4;box-shadow:0 0 10px 3px #ffd166;animation:spark 2.2s ease-out forwards}
 @keyframes spark{from{transform:none;opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
-.dragon.pass{top:22%;width:520px;height:260px;--y0:0px;--s:1;animation:fly 3.4s ease-in-out forwards;filter:drop-shadow(0 0 20px rgba(255,190,80,.5))}
+.dragon.pass{top:18%;width:420px;height:361px;--y0:0px;--s:1;animation:fly 3.4s ease-in-out forwards;filter:drop-shadow(0 0 20px rgba(255,190,80,.5))}
 
 /* Reduced motion: keep the still photo, drop moving particles */
 @media (prefers-reduced-motion:reduce){
@@ -549,7 +552,7 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
 }
 .sp-t{position:absolute;left:0;right:0;top:15%;bottom:19%;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .sp-t span{writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:100%;font:600 calc(13px * var(--s))/1.05 var(--font-head);letter-spacing:.03em;text-shadow:0 1px 1px rgba(0,0,0,.35)}
-.sp-a{position:absolute;left:2px;right:2px;bottom:6%;text-align:center;font:700 calc(7.5px * var(--s))/1.1 var(--font-body);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:clip;opacity:.85}
+.sp-a{position:absolute;left:2px;right:2px;bottom:6%;text-align:center;font:700 calc(var(--af, 7.5) * 1px * var(--s))/1.1 var(--font-body);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:clip;opacity:.85}
 .sp-logo{position:absolute;left:50%;top:5.5%;width:7px;height:7px;margin-left:-3.5px;border:1px solid currentColor;transform:rotate(45deg);opacity:.55}
 /* v0 – plátená väzba so zlatými linkami */
 .spine.v0::before,.spine.v0::after{content:"";position:absolute;left:0;right:0;height:5px;border-top:1.5px solid color-mix(in srgb,var(--ink) 45%,#d4ab55);border-bottom:1px solid color-mix(in srgb,var(--ink) 45%,#d4ab55);opacity:.9}
@@ -572,6 +575,15 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
 .spine.v1.long .sp-t span{font-size:calc(10px * var(--s))}
 .spine.thin .sp-a{display:none}
 .spine.thin.v2 .sp-t{left:8%;right:8%}
+/* čitateľnosť: svetlé chrbty bez zlatého písma a tieňa, dlhé názvy menším písmom */
+.spine.xlong .sp-t span{font-size:calc(9.5px * var(--s));letter-spacing:0}
+.spine.v1.xlong .sp-t span{font-size:calc(9px * var(--s));letter-spacing:.02em}
+.spine.lt .sp-t span{text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.spine.v0.lt .sp-t span,.spine.v0.lt .sp-a{color:color-mix(in srgb,var(--ink) 88%,#8a6a2a)}
+.spine.v0:not(.lt) .sp-t span,.spine.v0:not(.lt) .sp-a{color:color-mix(in srgb,var(--ink) 35%,#e4c272)}
+.spine.v2 .sp-t span{color:color-mix(in srgb,var(--c) 62%,#000);font-weight:700}
+.spine.v2.lt .sp-t span{color:color-mix(in srgb,var(--c) 75%,#fff)}
+.spine.v2 .sp-t{left:9%;right:9%}
 
 /* ---- obálkou dopredu ---- */
 .view-covers .books{gap:0 18px;padding:0 24px}
@@ -641,7 +653,13 @@ html.calm .coin-pop,html.calm .coin-chip.bump .coin{animation:none}
 /* ===== Dekorácie na policiach ===== */
 .sb.deco{padding-left:4px;padding-right:4px}
 .deco-body{height:calc(var(--bookmax) * var(--dh));width:calc(var(--bookmax) * var(--dh) * var(--da))}
-.deco-body img{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(7px -3px 9px rgba(0,0,0,.45)) drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.deco-body{position:relative}
+.deco-body img{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:brightness(.88) contrast(1.05) saturate(.94) sepia(.08) drop-shadow(-5px -2px 8px rgba(0,0,0,.42)) drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+/* dekorácia v tieni police ako knihy: tmavšie boky a spodok, mäkký tieň na doske */
+.deco-body::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;
+  background:linear-gradient(to right,rgba(40,22,10,.32),transparent 32%,transparent 66%,rgba(40,22,10,.38)),linear-gradient(to bottom,rgba(40,22,10,.22),transparent 30%,transparent 70%,rgba(40,22,10,.4));
+  -webkit-mask:var(--src) center bottom/contain no-repeat;mask:var(--src) center bottom/contain no-repeat}
+.deco-body::before{content:"";position:absolute;left:4%;right:4%;bottom:-3px;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);pointer-events:none}
 .sb.deco:hover .sb-body,.sb.deco:focus-visible .sb-body{transform:translateY(-4px)}
 .sb-ghost.deco .sb-body{box-shadow:none}
 .deco-lights{all:unset;position:absolute;z-index:0;top:4px;left:2%;right:2%;height:44px;cursor:pointer;
@@ -871,3 +889,5 @@ dialog.sheet.chat[open]{display:flex}
 .sug-cover .sug-use{min-height:36px;font-size:13.5px;font-weight:500}
 .sug-edit .changed input{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
 @media (max-width:560px){.sug-edit{grid-template-columns:1fr}.sug-cover{flex-direction:row;flex-wrap:wrap;align-items:center}.sug-cover .cover{width:90px}}
+.admin-credits{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.admin-credits h4{margin:0 0 8px}
