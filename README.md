@@ -43,7 +43,17 @@ V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kama
 Na karte priateľky je tlačidlo **Napísať** (alebo **Chat** s počtom nových správ). Správy prichádzajú naživo, nové správy ukazuje číslo pri Priateľkách a krátke upozornenie. Písať sa dá len prijatým priateľkám a správy vidíte len vy dve.
 - Raz treba zapnúť v Supabase (až po `priatelia.sql`): **SQL Editor → New query →** vlož celý obsah súboru `chat.sql` **→ Run**.
 
+## Kredity, obchod a skrinky
+Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlinky, lampičky, svietniky, sošky, zarážky, svetielka).
+- 1 prečítaná strana = 1 kredit, najviac 300 za deň (zvyšok sa pripíše v ďalších dňoch).
+- Dočítaná kniha: 50 + 1 kredit za každých 10 strán, najviac 100. Míľniky série čítania: 25 až 5 000 kreditov.
+- Strany vrátené späť a znova pridané sa nepočítajú dvakrát. Preklep sa dá opraviť v ten istý deň.
+- Pri zapnutí dostaneš štartovací balík: 20 kreditov za každú už dočítanú knihu (najviac 1 000).
+- Skrinky a ich drevo či farba sú zadarmo (ceruzka v rohu skrinky, tlačidlo **Pridať skrinku**). Dekorácie aj knihy presúvaš ťahaním.
+- Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `kredity.sql` **→ Run**. Ceny dekorácií sa dajú zmeniť v tom istom súbore.
+
 ## Súbory
+- `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
@@ -54,5 +64,6 @@ Na karte priateľky je tlačidlo **Napísať** (alebo **Chat** s počtom nových
 - `config.js` – nastavenie prihlasovania
 - `supabase.sql` – databáza pre prihlasovanie
 
-## Textúry dreva
-Textúry v priečinku `img/` (drevo-*.jpg) sú z [Poly Haven](https://polyhaven.com) (CC0, voľné dielo), farebne upravené pre jednotlivé témy.
+## Textúry dreva a dekorácie
+Textúry v priečinku `img/` (drevo-*.jpg) sú z [Poly Haven](https://polyhaven.com) (CC0, voľné dielo), farebne upravené pre jednotlivé témy; farebné skrinky (šalviová, tmavomodrá, čierna, staroružová) sú natreté bielené drevo.
+Dekorácie v `img/dekor/` sú rendery 3D skenov z Poly Haven (CC0). Zarážky a svetielka sú vymodelované s rovnakými materiálmi.

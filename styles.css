@@ -567,6 +567,102 @@ body.dragging,body.dragging *{cursor:grabbing!important}
   .dnd-hint{display:none}
 }
 
+/* ===== Skrinky: drevo a farba podľa výberu ===== */
+html .case.case[data-wood=dub]{--tex:url(img/drevo-dub.jpg);--dim:rgba(28,14,4,.5);--dim2:rgba(28,14,4,.72)}
+html .case.case[data-wood=orech]{--tex:url(img/drevo-orech.jpg);--dim:rgba(8,4,2,.55);--dim2:rgba(8,4,2,.75)}
+html .case.case[data-wood=stare]{--tex:url(img/drevo-stare.jpg);--dim:rgba(6,4,2,.5);--dim2:rgba(6,4,2,.72)}
+html .case.case[data-wood=mahagon]{--tex:url(img/drevo-mahagon.jpg);--dim:rgba(10,0,0,.55);--dim2:rgba(10,0,0,.75)}
+html .case.case[data-wood=spalene]{--tex:url(img/drevo-spalene.jpg);--dim:rgba(0,0,0,.45);--dim2:rgba(0,0,0,.7)}
+html .case.case[data-wood=biele]{--tex:url(img/drevo-biele.jpg);--dim:rgba(70,60,50,.18);--dim2:rgba(60,50,40,.34)}
+html .case.case[data-wood=salvia]{--tex:url(img/drevo-salvia.jpg);--dim:rgba(20,30,15,.28);--dim2:rgba(20,30,15,.48)}
+html .case.case[data-wood=modra]{--tex:url(img/drevo-modra.jpg);--dim:rgba(0,5,15,.45);--dim2:rgba(0,5,15,.65)}
+html .case.case[data-wood=cierna]{--tex:url(img/drevo-cierna.jpg);--dim:rgba(0,0,0,.4);--dim2:rgba(0,0,0,.62)}
+html .case.case[data-wood=ruzova]{--tex:url(img/drevo-ruzova.jpg);--dim:rgba(80,30,35,.2);--dim2:rgba(80,30,35,.38)}
+html .case[data-wood=biele] .books:not(:has(.sb))::before,html .case[data-wood=ruzova] .books:not(:has(.sb))::before{color:rgba(60,40,35,.6)}
+.case-edit{position:absolute;z-index:3;top:6px;right:6px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#3a2a0e;background:linear-gradient(180deg,#f6e3a6,#c9a24f);box-shadow:0 2px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+.case-edit:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.add-case{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-8px 0 28px}
+.add-case .muted{font-size:14px}
+.lib-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.lib-top h1{margin:0}
+.lib-shop{display:flex;align-items:center;gap:10px}
+.credits-note{margin:0 0 12px}
+
+/* ===== Kredity ===== */
+.coin{display:inline-block;flex:none;width:1.05em;height:1.05em;border-radius:50%;vertical-align:-.17em;
+  background:radial-gradient(circle at 34% 30%,#fff7cf 0,#f1d27a 22%,#d3a43e 52%,#9c6e1c 80%,#6e4c10 100%);
+  box-shadow:inset 0 0 0 1.5px rgba(110,72,10,.55),inset 0 0 0 3px rgba(255,236,170,.35),0 1px 2px rgba(0,0,0,.35)}
+.coin.big{width:40px;height:40px}
+.coins{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:17px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.coin-chip{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;margin-left:auto;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 15px var(--font-body);cursor:pointer}
+.coin-chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.coin-chip.bump .coin{animation:coinbump .5s ease}
+@keyframes coinbump{40%{transform:scale(1.35) rotate(-12deg)}}
+.coin-pop{position:absolute;right:6px;top:100%;font:800 15px var(--font-body);color:#b9861f;text-shadow:0 1px 0 rgba(255,255,255,.7);pointer-events:none;animation:coinpop 1.6s ease forwards;white-space:nowrap}
+.coin-pop.neg{color:var(--muted)}
+@keyframes coinpop{0%{opacity:0;transform:translateY(-6px)}15%{opacity:1;transform:translateY(4px)}80%{opacity:1}100%{opacity:0;transform:translateY(18px)}}
+html.calm .coin-pop,html.calm .coin-chip.bump .coin{animation:none}
+@media (prefers-reduced-motion:reduce){.coin-pop,.coin-chip.bump .coin{animation:none}}
+.topbar .coin-chip + .icon-btn{margin-left:0}
+
+/* ===== Dekorácie na policiach ===== */
+.sb.deco{padding-left:4px;padding-right:4px}
+.deco-body{height:calc(var(--bookmax) * var(--dh));width:calc(var(--bookmax) * var(--dh) * var(--da))}
+.deco-body img{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(7px -3px 9px rgba(0,0,0,.45)) drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.sb.deco:hover .sb-body,.sb.deco:focus-visible .sb-body{transform:translateY(-4px)}
+.sb-ghost.deco .sb-body{box-shadow:none}
+.deco-lights{all:unset;position:absolute;z-index:0;top:4px;left:2%;right:2%;height:44px;cursor:pointer;
+  background:url(img/dekor/svetielka.webp?v=1) 0 0/auto 44px repeat-x;animation:twinkle 4s ease-in-out infinite}
+.deco-lights img{display:none}
+.deco-lights:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+@keyframes twinkle{50%{filter:brightness(1.2) saturate(1.1)}}
+html.calm .deco-lights{animation:none}
+@media (prefers-reduced-motion:reduce){.deco-lights{animation:none}}
+@media (max-width:560px){.deco-lights{height:34px;background-size:auto 34px}}
+.deco-preview{display:grid;place-items:center;height:180px;margin-bottom:14px;border-radius:14px;background:radial-gradient(ellipse at 50% 90%,rgba(0,0,0,.18),transparent 60%),var(--surface-2)}
+.deco-preview img{max-height:160px;max-width:90%}
+
+/* výber dreva */
+.woods{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.woods legend{font-weight:600;margin-bottom:8px;padding:0}
+.wood-opt{position:relative;display:flex;flex-direction:column;gap:4px;font-size:13px;cursor:pointer}
+.wood-opt input{position:absolute;opacity:0;pointer-events:none}
+.wood-opt .sw{height:44px;border-radius:8px;background:center/256px var(--sw,none);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.wood-opt input:checked + .sw{box-shadow:0 0 0 3px var(--accent),inset 0 0 0 1px rgba(0,0,0,.25)}
+.wood-opt input:focus-visible + .sw{outline:3px solid var(--ink);outline-offset:3px}
+.sw[data-wood=auto]{background:linear-gradient(135deg,#c9a06a 0 25%,#5a3a22 25% 50%,#7c1f1a 50% 75%,#efe7dc 75%)}
+.sw[data-wood=dub]{--sw:url(img/drevo-dub.jpg)}.sw[data-wood=orech]{--sw:url(img/drevo-orech.jpg)}.sw[data-wood=stare]{--sw:url(img/drevo-stare.jpg)}
+.sw[data-wood=mahagon]{--sw:url(img/drevo-mahagon.jpg)}.sw[data-wood=spalene]{--sw:url(img/drevo-spalene.jpg)}.sw[data-wood=biele]{--sw:url(img/drevo-biele.jpg)}
+.sw[data-wood=salvia]{--sw:url(img/drevo-salvia.jpg)}.sw[data-wood=modra]{--sw:url(img/drevo-modra.jpg)}.sw[data-wood=cierna]{--sw:url(img/drevo-cierna.jpg)}.sw[data-wood=ruzova]{--sw:url(img/drevo-ruzova.jpg)}
+
+/* ===== Obchod ===== */
+.shop-bal{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--surface-2);margin-bottom:12px}
+.shop-bal b{display:block;font-size:22px}
+.shop-bal small{color:var(--muted)}
+.shop-how{margin-bottom:8px}
+.shop-how summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.shop-how ul{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.5}
+.shop-cat h3,.shop-store h3{font-size:20px;margin:18px 0 10px}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.shop-item{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.shop-img{display:block;height:140px;padding:8px 6px 10px;border-radius:12px;background:radial-gradient(ellipse at 50% 95%,rgba(0,0,0,.22),transparent 55%),linear-gradient(180deg,#efe6d8,#d9c8ae)}
+html[data-mode=dark] .shop-img,html[data-genre=detective] .shop-img,html[data-genre=horror] .shop-img,html[data-genre=darkromance] .shop-img,html[data-genre=fantasy] .shop-img{background:radial-gradient(ellipse at 50% 95%,rgba(0,0,0,.4),transparent 55%),linear-gradient(180deg,#4a3a2c,#2c2219)}
+.shop-img img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(4px -2px 6px rgba(0,0,0,.35))}
+.shop-img.wide img{object-position:50% 40%;filter:none}
+.shop-item h4{margin:2px 0 0;font:600 15px/1.25 var(--font-body)}
+.shop-item .price{display:flex;align-items:center;gap:6px;font-weight:700;margin:0}
+.shop-item .price small{margin-left:auto;font-weight:500;color:var(--muted)}
+.shop-item .btn{margin-top:auto}
+.shop-item .btn[disabled]{opacity:.55;cursor:not-allowed;background:var(--surface-2);color:var(--muted)}
+.store-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.store-item{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:150px;padding:10px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:center;font-size:14px}
+.store-item img{height:90px;max-width:100%;object-fit:contain}
+@media (max-width:560px){
+  .shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shop-img{height:120px}
+  .coin-chip{min-height:36px;padding:3px 10px;font-size:14px}
+}
+
 /* ===== Séria čítania (streaky) ===== */
 .streak{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
 @media (max-width:760px){.streak{grid-template-columns:minmax(0,1fr)}}
