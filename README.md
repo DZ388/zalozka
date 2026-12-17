@@ -52,7 +52,17 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - Skrinky a ich drevo či farba sú zadarmo (ceruzka v rohu skrinky, tlačidlo **Pridať skrinku**). Dekorácie aj knihy presúvaš ťahaním.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `kredity.sql` **→ Run**. Ceny dekorácií sa dajú zmeniť v tom istom súbore.
 
+## Spoločná databáza kníh (so schvaľovaním)
+- Keď niekto pridá knihu ručne (prepínač „Poslať knihu aj do spoločnej databázy“), nahrá vlastnú obálku alebo klikne v detaile knihy na **Opraviť údaje knihy**, uloží sa **návrh**. U neho sa zmena prejaví hneď, ostatným až po schválení.
+- Schvaľuje správkyňa: **Nastavenia → Spoločná databáza kníh** (alebo upozornenie na Domove). Pri návrhu môže údaje opraviť, vybrať obálku, schváliť alebo zamietnuť. V záložke **Schválené knihy** sa dá kniha upraviť alebo zmazať.
+- Schválené knihy sa vo vyhľadávaní ukazujú ako prvé (so štítkom **Záložka**) a nahradia tú istú knihu z Google alebo z knižníc.
+- Fotky z návrhov sú v súkromnom úložisku (vidí ich len autorka návrhu a správkyňa). Až po schválení sa obálka skopíruje do verejného úložiska. Max. 500 kB na fotku, appka ich zmenšuje. Jedna používateľka môže poslať max. 30 návrhov za deň.
+- Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `databaza.sql` **→ Run**. Potom ešte jeden riadok, ktorý ťa urobí správkyňou (svoj prihlasovací e-mail):
+  `insert into public.admins (user_id) select id from auth.users where lower(email) = lower('tvoj@email.sk') on conflict do nothing;`
+  Správkyňu spoznáva databáza podľa tohto zoznamu, nie prehliadač, takže to nikto nemôže obísť.
+
 ## Súbory
+- `databaza.sql` – spoločná databáza kníh, návrhy, správkyne a úložisko obálok
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)

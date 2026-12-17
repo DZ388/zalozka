@@ -854,3 +854,20 @@ dialog.sheet.chat[open]{display:flex}
 .manual-shelf legend{font-size:14px;padding:0 4px}
 .manual-shelf label{display:flex;align-items:center;gap:6px;font-size:14.5px}
 .manual-end[hidden]{display:none}
+
+/* spoločná databáza kníh: návrhy a obrazovka správkyne */
+.manual-share{grid-column:1/-1}
+.lang-z{background:var(--accent);color:var(--accent-ink)}
+.admin-note{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;border-left:4px solid var(--accent)}
+.admin-note:hover{box-shadow:var(--shadow),0 0 0 2px var(--accent)}
+.admin .lang-filter{margin:14px 0 18px}
+.admin .search-row{margin-bottom:14px}
+.sug{margin-bottom:16px}
+.sug-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.sug-note{margin:0 0 10px;font-style:italic}
+.sug-edit{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start}
+.sug-cover{display:flex;flex-direction:column;gap:8px}
+.sug-cover .cover{width:120px}
+.sug-cover .sug-use{min-height:36px;font-size:13.5px;font-weight:500}
+.sug-edit .changed input{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+@media (max-width:560px){.sug-edit{grid-template-columns:1fr}.sug-cover{flex-direction:row;flex-wrap:wrap;align-items:center}.sug-cover .cover{width:90px}}

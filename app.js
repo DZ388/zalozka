@@ -181,19 +181,41 @@ function knihovny(q, type, lang, signal) {
     .catch((e) => { if (signal.aborted) throw e; return []; })
     .finally(() => { clearTimeout(t); signal.removeEventListener("abort", stop); });
 }
+// Spoločná databáza Záložky: knihy, ktoré schválila administrátorka (len po prihlásení)
+function fromCatalog(r) {
+  const isbn = r.isbn || "", lang = r.lang || "";
+  return { src: "zalozka", key: "z:" + r.id, catId: r.id, extKeys: r.ext_keys || [], title: r.title, authors: r.authors || [],
+    cover: r.cover_url || (lang === "sk" || lang === "cs" ? czCover(isbn) : ""), pages: r.pages || 0, year: r.year || "", isbn, categories: [], lang };
+}
+function catalog(q, signal) {
+  if (!sb || !user) return Promise.resolve([]);
+  return sb.rpc("search_catalog", { q }).abortSignal(signal)
+    .then(({ data, error }) => { if (signal.aborted) throw new DOMException("aborted", "AbortError"); return error ? [] : (data || []).map(fromCatalog); })
+    .catch((e) => { if (signal.aborted) throw e; return []; });
+}
+// je výsledok tá istá kniha, ktorú už mám na poličke? (aj keď ju medzitým schválili do databázy Záložky)
+const sameBook = (b, r) => b.key === r.key || (r.isbn && b.isbn === r.isbn) || (r.extKeys || []).includes(b.key) || (b.catId && b.catId === r.catId);
 // Slovak first, then Czech, then everything else
 async function searchBooks(q, signal) {
   googleDown = false;
   const isbn = isIsbn(q) ? cleanIsbn(q) : "";
   const fields = "key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject,language";
   const jobs = isbn
-    ? [google("isbn:" + isbn, "", signal), knihovny(isbn, "ISN", "sk", signal), knihovny(isbn, "ISN", "cs", signal),
+    ? [catalog(isbn, signal), google("isbn:" + isbn, "", signal), knihovny(isbn, "ISN", "sk", signal), knihovny(isbn, "ISN", "cs", signal),
        softOL(getJSON(`https://openlibrary.org/search.json?isbn=${isbn}&limit=5&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))]
-    : [google(q, "sk", signal), google(q, "cs", signal),
+    : [catalog(q, signal), google(q, "sk", signal), google(q, "cs", signal),
        knihovny(q, "AllFields", "sk", signal), knihovny(q, "Title", "cs", signal), knihovny(q, "Author", "sk", signal),
        google(q, "", signal),
        softOL(getJSON(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))];
   const lists = await Promise.all(jobs);
+  // schválené knihy zo Záložky majú prednosť: tú istú knihu z Google alebo knižníc už neukážeme
+  const catKeys = new Map(), catIsbn = new Map();
+  for (const c of lists[0]) { c.extKeys.forEach((k) => catKeys.set(k, c)); if (c.isbn) catIsbn.set(c.isbn, c); }
+  for (let i = 1; i < lists.length; i++) lists[i] = lists[i].filter((b) => {
+    const c = catKeys.get(b.key) || (b.isbn && catIsbn.get(b.isbn));
+    if (c) { c.cover ||= b.cover; return false; }
+    return true;
+  });
   const seen = new Map(), out = [];
   const norm = (b) => fold(b.title).replace(/[^a-z0-9]/g, "").slice(0, 40) + "|" + (fold(b.authors[0]).split(/[\s,]+/).filter(Boolean).pop() || "") + "|" + (b.lang || "");
   for (const list of lists) for (const b of list) {
@@ -219,7 +241,7 @@ async function searchBooks(q, signal) {
     if (b.m === 1) return 3;
     return 10;
   };
-  const rank = (b) => b.fit * 3 + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
+  const rank = (b) => b.fit * 3 + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5) - (b.src === "zalozka" ? 2.5 : 0);
   out.forEach((b) => { b.m = matchShare(words, b); b.fit = fit(b); });
   const minShare = out.some((b) => b.m === 1) ? 0.5 : 0.01;
   return out.filter((b) => b.m >= minShare)
@@ -228,17 +250,19 @@ async function searchBooks(q, signal) {
 
 /* ---------- book operations ---------- */
 // shelf "read" = kniha prečítaná v minulosti: bez kreditov, bez dňa v sérii (endDate je nepovinný dátum dočítania)
-function addBook(r, shelf, endDate = "") {
-  const exists = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
-  if (exists) { toast("Túto knihu už máš na poličke."); openBook(exists.id); return; }
+function addBook(r, shelf, endDate = "", extra = "") {
+  const exists = state.books.find((b) => sameBook(b, r));
+  if (exists) { toast("Túto knihu už máš na poličke."); openBook(exists.id); return null; }
   const b = { id: uid(), key: r.key || "manual:" + uid(), src: r.src || "manual", title: r.title, authors: r.authors || [], cover: r.cover || "", pages: Number(r.pages) || 0, year: r.year || "", isbn: r.isbn || "", categories: r.categories || [],
     shelf, startDate: shelf === "reading" ? today() : "", endDate: "", currentPage: 0, rating: 0, review: "", quotes: [], log: [], addedAt: Date.now() };
+  if (r.catId) b.catId = r.catId;
   if (shelf === "read") { b.pastRead = true; b.endDate = endDate; b.currentPage = b.pages; }
   state.books.unshift(b);
   save();
   $("#addDlg").close();
   render();
-  toast(shelf === "reading" ? `Začínaš čítať „${b.title}“. Veľa zábavy!` : shelf === "read" ? `„${b.title}“ je medzi prečítanými.` : `„${b.title}“ je na poličke Chcem si prečítať.`, { label: "Späť", fn: () => { state.books = state.books.filter((x) => x.id !== b.id); save(); render(); } });
+  toast((shelf === "reading" ? `Začínaš čítať „${b.title}“. Veľa zábavy!` : shelf === "read" ? `„${b.title}“ je medzi prečítanými.` : `„${b.title}“ je na poličke Chcem si prečítať.`) + extra, { label: "Späť", fn: () => { state.books = state.books.filter((x) => x.id !== b.id); save(); render(); } });
+  return b;
 }
 
 function setShelf(b, shelf) {
@@ -352,7 +376,7 @@ function streakCard(st) {
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
 /* ---------- router ---------- */
-const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, citaty: renderQuotes };
+const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, citaty: renderQuotes, navrhy: () => renderAdmin() };
 let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
 function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
 function render() {
@@ -417,6 +441,8 @@ function renderHome() {
   ${streakCard(st)}
 
   ${requestsHTML()}
+
+  ${isAdmin && adminPending ? `<section class="section"><a class="card admin-note" href="#navrhy"><b>${adminPending === 1 ? "1 návrh knihy čaká" : adminPending < 5 ? adminPending + " návrhy kníh čakajú" : adminPending + " návrhov kníh čaká"} na schválenie</b><span class="muted">Skontroluj ich a pridaj do spoločnej databázy Záložky.</span></a></section>` : ""}
 
   ${inboxHTML()}
 
@@ -1405,10 +1431,10 @@ function openAdd(prefill = "") {
   if (prefill) runSearch(prefill);
 }
 function resultHTML(r, i) {
-  const owned = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
+  const owned = state.books.find((b) => sameBook(b, r));
   return `<div class="result">
     ${coverHTML(r)}
-    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
+    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${r.src === "zalozka" ? `<span class="lang lang-z" title="Overené v spoločnej databáze Záložky">Záložka</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
     <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
       `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn ghost small" data-pick="${i}" data-shelf="read">Už prečítaná</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
   </div>`;
@@ -1475,7 +1501,10 @@ $("#manualForm").addEventListener("submit", async (e) => {
   let cover = "";
   if (file && file.size) { try { cover = await shrinkImage(file); } catch { toast("Fotku obálky sa nepodarilo načítať."); } }
   const shelf = ["want", "reading", "read"].includes(f.get("shelf")) ? f.get("shelf") : "reading";
-  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, shelf, shelf === "read" ? String(f.get("endDate") || "") : "");
+  const share = canSuggest() && f.get("share") === "on";
+  const nb = addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, shelf, shelf === "read" ? String(f.get("endDate") || "") : "",
+    share ? " Návrh do spoločnej databázy čaká na schválenie." : "");
+  if (nb && share) sendSuggestion(nb, { kind: "new" }).then((r) => { if (r !== "ok" && r !== "updated") toast(suggestError(r)); });
   e.target.reset();
   $("#manualForm .manual-end").hidden = true;
 });
@@ -1634,6 +1663,7 @@ function detailHTML(b) {
         </div>
 
         <div class="block">
+          ${canSuggest() ? `<button class="btn ghost" data-suggest="${b.id}">${PENCIL}Opraviť údaje knihy</button>` : ""}
           <button class="btn ghost" data-recommend="${b.id}"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg>Odporučiť kamarátke</button>
         </div>
 
@@ -1659,7 +1689,10 @@ function bindDetail(b) {
   if (pg) pg.onchange = () => { b.pages = Math.max(0, +pg.value || 0); save(); openBook(b.id); render(); };
   $("#coverIn", d).onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
-    try { b.cover = await shrinkImage(f); save(); openBook(b.id); render(); toast("Obálka uložená."); } catch { toast("Fotku sa nepodarilo načítať."); }
+    try {
+      b.cover = await shrinkImage(f); save(); openBook(b.id); render();
+      toast("Obálka uložená.", canSuggest() ? { label: "Poslať do databázy", fn: () => openSuggest(b.id) } : undefined);
+    } catch { toast("Fotku sa nepodarilo načítať."); }
   };
   const stars = $$("[data-rate]", d);
   const setRate = (n) => {
@@ -2444,7 +2477,7 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>`
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Spoločná databáza kníh${adminPending ? ` (${adminPending})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button></div>`
           : `<p class="muted">Knihy sa teraz ukladajú iba v tomto prehliadači. Prihlasovanie (aby si mala knihy aj v mobile a mohli ho používať kamošky) zapneš podľa návodu v súbore README.</p>`}
       </div>
       <div class="block card">
@@ -2463,6 +2496,7 @@ function openSettings() {
   $("#dpIn", d).onchange = (e) => { s.dailyPages = Math.min(300, Math.max(1, Math.round(+e.target.value || 10))); e.target.value = s.dailyPages; save(); render(); };
   $("#wgIn", d).onchange = (e) => { s.weekGoal = Math.min(7, Math.max(1, Math.round(+e.target.value || 5))); e.target.value = s.weekGoal; save(); render(); };
   $("#jkSw", d).onchange = (e) => { s.joker = e.target.checked; save(); render(); };
+  const cs = $("[data-closeset]", d); if (cs) cs.addEventListener("click", () => d.close());
   const lo = $("#logoutBtn", d); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
   const json = () => JSON.stringify({ app: "zalozka", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
   $("#expBtn", d).onclick = () => {
@@ -2484,6 +2518,254 @@ function openSettings() {
     } catch { toast("Tento súbor nie je záloha zo Záložky."); }
   };
   if (!d.open) d.showModal();
+}
+
+/* ---------- spoločná databáza kníh: návrhy od používateliek, schvaľuje administrátorka ---------- */
+let isAdmin = false, adminPending = 0;
+const canSuggest = () => !!(sb && user && store === CloudStore);
+const SUGGEST_ERR = { too_many: "Dnes si poslala už veľa návrhov. Skús to zajtra.", no_title: "Kniha musí mať názov.", not_logged_in: "Návrhy do databázy fungujú po prihlásení.", missing: "Spoločná databáza ešte nie je zapnutá (chýba databaza.sql v Supabase)." };
+const suggestError = (r) => SUGGEST_ERR[r] || "Návrh do spoločnej databázy sa nepodarilo poslať. Skús to neskôr.";
+async function imageBlob(src) { const r = await fetch(src); if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }
+// vlastná fotka obálky (data: URL) ide do súkromného úložiska návrhov, kým ju administrátorka neschváli
+async function uploadSuggestCover(dataUrl) {
+  const path = `${user.id}/${uid()}.jpg`;
+  const { error } = await sb.storage.from("navrhy-obalok").upload(path, await imageBlob(dataUrl), { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  return path;
+}
+// b = údaje knihy; kind "new" (kniha, ktorá v databáze nie je) alebo "fix" (oprava knihy z databázy alebo z internetu)
+async function sendSuggestion(b, { kind = "new", note = "", sourceKey } = {}) {
+  if (!canSuggest()) return "not_logged_in";
+  try {
+    let cover_path = "", cover_url = "";
+    if (/^data:image\//.test(b.cover || "")) { try { cover_path = await uploadSuggestCover(b.cover); } catch (e) { console.warn(e); } }
+    else if (/^https:\/\//.test(b.cover || "")) cover_url = b.cover;
+    const p = { kind, catalog_id: b.catId || null, source_key: sourceKey ?? b.key ?? "", title: b.title, authors: b.authors || [], pages: b.pages || 0,
+      year: b.year || "", isbn: b.isbn || "", lang: b.lang || (b.src === "manual" ? "sk" : ""), cover_path, cover_url, note };
+    const { data, error } = await sb.rpc("suggest_book", { p });
+    if (error) { console.warn(error); return sqlMissing(error) ? "missing" : "error"; }
+    return data;
+  } catch (e) { console.warn(e); return "error"; }
+}
+// dialóg: opraviť údaje knihy (u mňa hneď, ostatným po schválení)
+function openSuggest(id) {
+  const b = book(id); if (!b) return;
+  const d = $("#miniDlg");
+  let cover = b.cover || "";
+  const kind = b.catId || (b.src && b.src !== "manual") ? "fix" : "new";
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>Opraviť údaje knihy</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="sugForm">
+      <p class="muted" style="margin:0 0 12px">U teba sa zmena prejaví hneď. Do spoločnej databázy Záložky ju pošlem ako návrh, ostatným sa ukáže po schválení.</p>
+      <div class="sug-edit">
+        <div class="sug-cover">${coverHTML({ ...b, cover })}<label class="btn ghost small">Iná fotka<input type="file" accept="image/*" id="sugCov" class="sr"></label></div>
+        <div class="grid2" style="margin:0">
+          <label style="grid-column:1/-1">Názov<input name="title" required maxlength="300" value="${esc(b.title)}"></label>
+          <label style="grid-column:1/-1">Autor (viacerí oddelení čiarkou)<input name="authors" value="${esc((b.authors || []).join(", "))}"></label>
+          <label>Počet strán<input name="pages" type="number" min="0" max="20000" inputmode="numeric" value="${b.pages || ""}"></label>
+          <label>Rok vydania<input name="year" inputmode="numeric" maxlength="4" value="${esc(b.year || "")}"></label>
+          <label style="grid-column:1/-1">ISBN<input name="isbn" inputmode="numeric" value="${esc(b.isbn || "")}"></label>
+          <label style="grid-column:1/-1">Poznámka pre správkyňu (nepovinné)<input name="note" maxlength="500" placeholder="napr. obálka je zo slovenského vydania"></label>
+        </div>
+      </div>
+      <p class="hint warn" id="sugErr" role="alert"></p>
+      <button class="btn" style="width:100%;margin-top:6px">Uložiť a poslať na schválenie</button>
+    </form>`;
+  $("#sugCov", d).onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { cover = await shrinkImage(f); $(".sug-cover .cover", d).outerHTML = coverHTML({ ...b, cover }); } catch { toast("Fotku sa nepodarilo načítať."); }
+  };
+  $("#sugForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), btn = $("button.btn", e.target);
+    const isbn = cleanIsbn(f.get("isbn"));
+    if (isbn && !isIsbn(isbn)) { $("#sugErr", d).textContent = "ISBN nevyzerá správne (10 alebo 13 číslic)."; return; }
+    Object.assign(b, { title: String(f.get("title")).trim() || b.title, authors: String(f.get("authors") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      pages: Math.max(0, Math.min(20000, Math.round(+f.get("pages") || 0))), year: String(f.get("year") || "").replace(/\D/g, "").slice(0, 4), isbn, cover });
+    save(); render(); if ($("#bookDlg").open && openId === b.id) openBook(b.id);
+    btn.disabled = true;
+    const r = await sendSuggestion(b, { kind, note: String(f.get("note") || "").trim() });
+    btn.disabled = false;
+    if (r === "ok" || r === "updated") { d.close(); toast("Uložené. Návrh čaká na schválenie."); if (isAdmin) loadAdminCount(); }
+    else $("#sugErr", d).textContent = suggestError(r);
+  };
+  d.showModal();
+}
+async function loadAdmin() {
+  isAdmin = false;
+  if (!canSuggest()) return;
+  try {
+    const { data, error } = await sb.rpc("is_admin");
+    isAdmin = !error && data === true;
+  } catch { isAdmin = false; }
+  if (isAdmin) await loadAdminCount();
+}
+async function loadAdminCount() {
+  try {
+    const { data, error } = await sb.rpc("admin_suggestions");
+    if (!error) { adminSugs = data || []; adminPending = adminSugs.length; }
+  } catch (e) { console.warn(e); }
+  if (route() === "domov" || route() === "navrhy") render();
+}
+
+/* ---------- obrazovka pre administrátorku: #navrhy ---------- */
+let adminSugs = [], adminTab = "navrhy", adminQ = "", adminBooks = null;
+const LANG_OPTS = [["", "—"], ["sk", "slovenčina"], ["cs", "čeština"], ["en", "angličtina"], ["de", "nemčina"], ["pl", "poľština"], ["hu", "maďarčina"], ["other", "iný"]];
+const sugDiff = (a, b) => (String(a ?? "") !== String(b ?? "") ? " changed" : "");
+function bookFields(x, cur) {
+  cur = cur || {};
+  const au = (x.authors || []).join(", ");
+  return `<div class="grid2" style="margin:0">
+    <label style="grid-column:1/-1" class="${sugDiff(x.title, cur.title ?? x.title)}">Názov<input name="title" required maxlength="300" value="${esc(x.title)}"></label>
+    <label style="grid-column:1/-1" class="${sugDiff(au, cur.authors ? cur.authors.join(", ") : au)}">Autor<input name="authors" value="${esc(au)}"></label>
+    <label class="${sugDiff(x.pages || "", cur.pages ?? (x.pages || ""))}">Počet strán<input name="pages" type="number" min="0" max="20000" value="${x.pages || ""}"></label>
+    <label class="${sugDiff(x.year, cur.year ?? x.year)}">Rok<input name="year" maxlength="4" value="${esc(x.year || "")}"></label>
+    <label class="${sugDiff(x.isbn, cur.isbn ?? x.isbn)}">ISBN<input name="isbn" value="${esc(x.isbn || "")}"></label>
+    <label>Jazyk<select name="lang">${LANG_OPTS.map(([k, v]) => `<option value="${k}" ${k === (x.lang || "") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+  </div>`;
+}
+const formBook = (form) => { const f = new FormData(form); return { title: String(f.get("title") || "").trim(), authors: String(f.get("authors") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, year: String(f.get("year") || ""), isbn: cleanIsbn(f.get("isbn")), lang: String(f.get("lang") || "") }; };
+const sugWhen = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("sk-SK", { day: "numeric", month: "numeric", year: "numeric" }); };
+function sugCard(s) {
+  const cur = s.current;
+  return `<article class="card sug" data-sug="${s.id}">
+    <header class="sug-head"><span class="chip">${s.kind === "fix" ? "Oprava údajov" : "Nová kniha"}</span>
+      <span class="muted">Navrhla ${esc(s.by_name || s.by_email || "neznáma")}${s.by_name && s.by_email ? ` (${esc(s.by_email)})` : ""} · ${sugWhen(s.created_at)}</span></header>
+    ${s.note ? `<p class="sug-note">„${esc(s.note)}“</p>` : ""}
+    ${cur ? `<p class="hint">Teraz v databáze: <b>${esc(cur.title)}</b>, ${esc((cur.authors || []).join(", ") || "bez autora")}${cur.pages ? ", " + nStran(cur.pages) : ""}${cur.isbn ? ", ISBN " + esc(cur.isbn) : ""}. Zmenené polia sú zvýraznené.</p>` : ""}
+    ${s.same_isbn ? `<p class="hint warn">Kniha s týmto ISBN už v databáze je. Schválením ju aktualizuješ, duplikát nevznikne.</p>` : ""}
+    <form class="sug-edit">
+      <div class="sug-cover"><div class="sug-img" data-cov>${coverHTML({ title: s.title, authors: s.authors, cover: s.cover_url })}</div>
+        <label class="switch sug-use" ${s.cover_path || s.cover_url ? "" : "hidden"}><span>Použiť túto obálku</span><input type="checkbox" name="useCover" checked></label>
+        <label class="btn ghost small">Iná fotka<input type="file" accept="image/*" name="own" class="sr"></label></div>
+      <div>${bookFields(s, cur)}
+        <div class="row" style="margin-top:12px"><button class="btn" data-approve>Schváliť</button><button type="button" class="btn ghost" data-reject>Zamietnuť</button></div>
+        <p class="hint warn" data-err role="alert"></p></div>
+    </form>
+  </article>`;
+}
+function catRow(b) {
+  return `<article class="card sug" data-cat="${b.id}"><form class="sug-edit">
+    <div class="sug-cover"><div class="sug-img" data-cov>${coverHTML({ title: b.title, authors: b.authors, cover: b.cover_url })}</div>
+      <label class="btn ghost small">Iná fotka<input type="file" accept="image/*" name="own" class="sr"></label>
+      ${b.cover_url ? `<label class="switch sug-use"><span>Bez obálky</span><input type="checkbox" name="noCover"></label>` : ""}</div>
+    <div>${bookFields(b)}
+      <div class="row" style="margin-top:12px"><button class="btn" data-catsave>Uložiť zmeny</button><button type="button" class="btn danger small" data-catdel>Zmazať z databázy</button></div>
+      <p class="hint warn" data-err role="alert"></p></div>
+  </form></article>`;
+}
+async function publicCover(blob) {
+  const path = `${Date.now().toString(36)}-${uid()}.jpg`;
+  const { error } = await sb.storage.from("obalky").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+  if (error) throw error;
+  return sb.storage.from("obalky").getPublicUrl(path).data.publicUrl;
+}
+function renderAdmin() {
+  const main = $("#main");
+  if (!isAdmin) { main.innerHTML = `<section class="section"><h1>Návrhy kníh</h1><div class="empty"><h3>Sem má prístup len správkyňa databázy</h3></div></section>`; return; }
+  main.innerHTML = `<section class="section admin">
+    <h1>Spoločná databáza kníh</h1>
+    <p class="muted">Knihy a opravy, ktoré poslali používateľky. Ostatným sa zobrazia vo vyhľadávaní až po schválení. Pred schválením môžeš údaje opraviť.</p>
+    <div class="lang-filter" role="group" aria-label="Zobraziť">
+      <button type="button" data-atab="navrhy" aria-pressed="${adminTab === "navrhy"}">Čakajú na schválenie <span>${adminSugs.length}</span></button>
+      <button type="button" data-atab="kniznica" aria-pressed="${adminTab === "kniznica"}">Schválené knihy</button>
+    </div>
+    <div id="adminBody">${adminTab === "navrhy"
+      ? (adminSugs.length ? adminSugs.map(sugCard).join("") : `<div class="empty"><h3>Všetko vybavené</h3><p>Nový návrh sa tu objaví, keď niekto pridá knihu ručne alebo opraví jej údaje.</p></div>`)
+      : `<div class="search-row" role="search"><label for="aq" class="sr">Hľadať v databáze</label><input id="aq" type="search" placeholder="Názov, autor alebo ISBN…" value="${esc(adminQ)}"></div>
+         <div id="catList">${adminBooks ? (adminBooks.length ? adminBooks.map(catRow).join("") : `<div class="empty"><h3>Nič som nenašla</h3></div>`) : '<div class="skeleton"></div>'}</div>`}</div>
+  </section>`;
+  $$("[data-atab]", main).forEach((x) => (x.onclick = () => { adminTab = x.dataset.atab; renderAdmin(); if (adminTab === "kniznica" && !adminBooks) loadAdminBooks(); }));
+  const aq = $("#aq", main);
+  if (aq) { let t; aq.oninput = () => { clearTimeout(t); t = setTimeout(() => { adminQ = aq.value; loadAdminBooks(); }, 350); }; }
+  // náhľady navrhnutých fotiek zo súkromného úložiska
+  adminSugs.forEach(async (s) => {
+    if (!s.cover_path) return;
+    try {
+      const { data } = await sb.storage.from("navrhy-obalok").createSignedUrl(s.cover_path, 3600);
+      const box = $(`[data-sug="${s.id}"] [data-cov]`, main);
+      if (data && box) box.innerHTML = coverHTML({ title: s.title, authors: s.authors, cover: data.signedUrl });
+    } catch (e) { console.warn(e); }
+  });
+  $$(".sug-edit", main).forEach(bindAdminForm);
+}
+function bindAdminForm(form) {
+  const card = form.closest("[data-sug], [data-cat]");
+  let own = null;
+  $("[name=own]", form).onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { own = await shrinkImage(f, 400); $("[data-cov]", form).innerHTML = coverHTML({ title: "", cover: own }); const u = $("[name=useCover]", form); if (u) { u.checked = true; u.closest("label").hidden = false; } } catch { toast("Fotku sa nepodarilo načítať."); }
+  };
+  const err = $("[data-err]", form);
+  const busy = (on) => $$("button", form).forEach((x) => (x.disabled = on));
+  if (card.dataset.sug) {
+    const s = adminSugs.find((x) => String(x.id) === card.dataset.sug);
+    const done = (msg) => {
+      adminSugs = adminSugs.filter((x) => x !== s); adminPending = adminSugs.length; adminBooks = null;
+      if (s.cover_path) sb.storage.from("navrhy-obalok").remove([s.cover_path]).catch(() => {});
+      renderAdmin(); toast(msg);
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const bk = formBook(form);
+      if (!bk.title) { err.textContent = "Chýba názov."; return; }
+      if (bk.isbn && !isIsbn(bk.isbn)) { err.textContent = "ISBN nevyzerá správne."; return; }
+      busy(true);
+      try {
+        const use = $("[name=useCover]", form);
+        bk.cover_url = "";
+        if (own) bk.cover_url = await publicCover(await imageBlob(own));
+        else if (use && use.checked && s.cover_path) {
+          const { data, error } = await sb.storage.from("navrhy-obalok").download(s.cover_path);
+          if (error) throw error;
+          bk.cover_url = await publicCover(data);
+        } else if (use && use.checked) bk.cover_url = s.cover_url || "";
+        const { data, error } = await sb.rpc("admin_review", { p_id: s.id, p_approve: true, p_book: bk });
+        if (error) throw error;
+        if (data && data.result === "approved") done(`„${bk.title}“ je v databáze.`);
+        else { err.textContent = data && data.result === "not_found" ? "Tento návrh už niekto vybavil." : "Nepodarilo sa schváliť."; busy(false); }
+      } catch (e2) { console.warn(e2); err.textContent = "Nepodarilo sa schváliť: " + (e2.message || e2); busy(false); }
+    };
+    $("[data-reject]", form).onclick = async () => {
+      busy(true);
+      const { error } = await sb.rpc("admin_review", { p_id: s.id, p_approve: false, p_book: {} });
+      if (error) { err.textContent = "Nepodarilo sa zamietnuť."; busy(false); return; }
+      done("Návrh zamietnutý.");
+    };
+  } else {
+    const id = +card.dataset.cat, b = (adminBooks || []).find((x) => x.id === id);
+    form.onsubmit = async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const bk = formBook(form);
+      if (!bk.title) { err.textContent = "Chýba názov."; return; }
+      if (bk.isbn && !isIsbn(bk.isbn)) { err.textContent = "ISBN nevyzerá správne."; return; }
+      busy(true);
+      try {
+        const no = $("[name=noCover]", form);
+        bk.cover_url = own ? await publicCover(await imageBlob(own)) : no && no.checked ? "" : b.cover_url;
+        const { error } = await sb.rpc("admin_save_book", { p_id: id, p_book: bk });
+        if (error) throw error;
+        Object.assign(b, bk); toast("Uložené."); renderAdmin();
+      } catch (e2) { console.warn(e2); err.textContent = "Nepodarilo sa uložiť."; busy(false); }
+    };
+    const del = $("[data-catdel]", form);
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Naozaj zmazať?"; return; }
+      busy(true);
+      const { error } = await sb.rpc("admin_delete_book", { p_id: id });
+      if (error) { err.textContent = "Nepodarilo sa zmazať."; busy(false); return; }
+      adminBooks = adminBooks.filter((x) => x.id !== id); renderAdmin(); toast(`„${b.title}“ zmazaná z databázy.`);
+    };
+  }
+}
+async function loadAdminBooks() {
+  try {
+    const { data, error } = await sb.rpc("admin_catalog", { q: adminQ });
+    adminBooks = error ? [] : data || [];
+  } catch { adminBooks = []; }
+  if (route() !== "navrhy" || adminTab !== "kniznica") return;
+  const list = $("#catList");
+  if (list) { list.innerHTML = adminBooks.length ? adminBooks.map(catRow).join("") : `<div class="empty"><h3>Nič som nenašla</h3></div>`; $$(".sug-edit", list).forEach(bindAdminForm); }
 }
 
 /* ---------- auth screen ---------- */
@@ -2588,6 +2870,7 @@ document.addEventListener("click", async (e) => {
   const ds = t.dataset;
   if (ds.open) { e.preventDefault(); $("#addDlg").open && $("#addDlg").close(); openBook(ds.open); }
   else if (ds.recommend) openRecommend(ds.recommend);
+  else if (ds.suggest) openSuggest(ds.suggest);
   else if (ds.inboxAdd) answerInbox(ds.inboxAdd, true);
   else if (ds.inboxNo) answerInbox(ds.inboxNo, false);
   else if (ds.freqYes) answerFriend(ds.freqYes, true);
@@ -2689,6 +2972,7 @@ async function startCloud(local) {
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });
   loadCredits();
+  loadAdmin();
 }
 function setNewPassword() {
   const d = $("#miniDlg");
