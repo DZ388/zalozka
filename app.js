@@ -34,7 +34,7 @@ const reduceMotion = () => document.documentElement.classList.contains("calm") |
 
 /* ---------- storage ---------- */
 const LS_KEY = "zalozka:v1";
-const defaults = () => ({ books: [], settings: { genre: "neutral", name: "", goal: 12, calm: false, mode: "auto", onboarded: false } });
+const defaults = () => ({ books: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
 const LocalStore = {
   kind: "local",
@@ -226,40 +226,110 @@ function addBook(r, shelf) {
 }
 
 function setShelf(b, shelf) {
-  const prev = b.shelf;
+  const prev = b.shelf, prevPage = b.currentPage || 0;
   b.shelf = shelf;
   if (shelf === "reading" && !b.startDate) b.startDate = today();
   if (shelf === "read") {
     if (!b.startDate) b.startDate = today();
     if (!b.endDate) b.endDate = today();
     if (b.pages) b.currentPage = b.pages;
-    if (prev !== "read") { logDay(b); ZScenes.celebrate(state.settings.genre); }
+    if (prev !== "read") { logDay(b, b.currentPage, prevPage); ZScenes.celebrate(state.settings.genre); }
   }
   if (shelf !== "read") b.endDate = "";
   save();
 }
-function logDay(b, page) {
+// one log entry per book per day: p = page at the end of the day, s = page at the start of the day
+function logDay(b, page, from) {
   const d = today();
   const last = b.log[b.log.length - 1];
   const p = page ?? b.currentPage ?? 0;
-  if (last && last.d === d) last.p = p; else b.log.push({ d, p });
+  if (last && last.d === d) last.p = p;
+  else b.log.push({ d, p, s: from ?? (last ? last.p : 0) });
 }
 
-/* ---------- stats ---------- */
-function readingDays() {
-  const s = new Set();
-  for (const b of state.books) for (const l of b.log || []) s.add(l.d);
-  return s;
+/* ---------- stats & streaks ---------- */
+const MILESTONES = [7, 30, 100, 150, 200, 250, 365];
+const weekStart = (d) => addDays(d, -((parseD(d).getDay() + 6) % 7)); // Monday
+// per day: pages read (n), finished a book (fin), old entry without start page (old)
+function dayInfo() {
+  const m = {};
+  const get = (d) => (m[d] ||= { n: 0, fin: false, old: false });
+  for (const b of state.books) {
+    for (const l of b.log || []) { const x = get(l.d); if (l.s == null) x.old = true; else x.n += Math.max(0, (l.p || 0) - l.s); }
+    if (b.shelf === "read" && b.endDate) get(b.endDate).fin = true;
+  }
+  return m;
 }
+function readingDays() { return new Set(Object.keys(dayInfo())); }
 function streaks() {
-  const days = readingDays();
-  let cur = 0, d = today();
-  if (!days.has(d)) d = addDays(d, -1);
-  while (days.has(d)) { cur++; d = addDays(d, -1); }
-  const sorted = [...days].sort();
-  let best = 0, run = 0, prev = null;
-  for (const x of sorted) { run = prev && daysBetween(prev, x) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; }
-  return { cur, best, readToday: days.has(today()) };
+  const s = state.settings, min = Math.max(1, s.dailyPages || 10), info = dayInfo(), t = today();
+  const ok = (d) => { const x = info[d]; return !!x && (x.old || x.fin || x.n >= min); };
+  const okDays = Object.keys(info).filter(ok).sort();
+  const jokerDays = new Set(), jokerWeeks = new Set();
+  let run = 0, best = 0;
+  if (okDays.length) for (let d = okDays[0]; d <= t; d = addDays(d, 1)) {
+    if (ok(d)) run++;
+    else if (d === t) { /* today is still open */ }
+    else if (s.joker !== false && run > 0 && !jokerWeeks.has(weekStart(d))) { jokerWeeks.add(weekStart(d)); jokerDays.add(d); }
+    else run = 0;
+    best = Math.max(best, run);
+  }
+  // week
+  const ws = weekStart(t), week = [];
+  for (let i = 0; i < 7; i++) { const d = addDays(ws, i); week.push({ d, ok: ok(d), joker: jokerDays.has(d), future: d > t, today: d === t }); }
+  const weekGoal = Math.min(7, Math.max(1, s.weekGoal || 5));
+  const weekDone = week.filter((x) => x.ok).length;
+  const weekOk = (start) => { let n = 0; for (let i = 0; i < 7; i++) if (ok(addDays(start, i))) n++; return n >= weekGoal; };
+  let weeks = 0, w = weekOk(ws) ? ws : addDays(ws, -7);
+  while (weekOk(w)) { weeks++; w = addDays(w, -7); }
+  const next = MILESTONES.find((m) => m > run) || 0;
+  return {
+    cur: run, best, readToday: ok(t), todayPages: info[t]?.n || 0, min, ok, info, jokerDays,
+    jokerLeft: s.joker !== false && !jokerWeeks.has(ws), jokerOn: s.joker !== false,
+    week, weekGoal, weekDone, weeks, next,
+  };
+}
+const badgeDate = (m, st) => state.settings.badges?.[m] || (st.best >= m ? "earned" : "");
+// call after progress is saved; returns a newly reached milestone (and stores its date)
+function checkMilestones() {
+  const st = streaks(), b = (state.settings.badges ||= {});
+  let hit = 0;
+  for (const m of MILESTONES) if (st.best >= m && !b[m]) { b[m] = today(); hit = m; }
+  if (hit) save();
+  return hit;
+}
+const MS_NAMES = { 7: "Týždeň", 30: "Mesiac", 100: "Stovka", 150: "Stopäťdesiatka", 200: "Dvestovka", 250: "Dvestopäťdesiatka", 365: "Celý rok" };
+function badgesHTML(st) {
+  return `<ul class="badges" role="list">${MILESTONES.map((m) => {
+    const got = badgeDate(m, st);
+    const tier = m >= 200 ? "gold" : m >= 100 ? "silver" : "bronze";
+    return `<li class="badge ${got ? tier : "locked"}" title="${got ? `Získané${got !== "earned" ? " " + fmtD(got) : ""}` : `Ešte nemáš: ${nDni(m)} v rade`}">
+      <span class="medal" aria-hidden="true"><b>${m}</b><small>dní</small></span>
+      <span class="b-name">${MS_NAMES[m]}</span><span class="sr">${got ? "získaný odznak" : "zatiaľ nezískaný odznak"}: ${nDni(m)} v rade</span></li>`;
+  }).join("")}</ul>`;
+}
+const DOW = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"];
+function streakCard(st) {
+  const left = Math.max(0, st.min - st.todayPages);
+  const todayTxt = st.readToday ? "Dnešok máš splnený." : st.todayPages ? `Dnes ${nStran(st.todayPages)}, ešte ${left} do splnenia dňa.` : st.cur ? `Prečítaj dnes aspoň ${nStran(st.min)}, nech séria pokračuje.` : `Prečítaj dnes aspoň ${nStran(st.min)} a začni novú sériu.`;
+  const prevM = [...MILESTONES].reverse().find((m) => m <= st.cur) || 0;
+  const np = st.next ? Math.round(((st.cur - prevM) / (st.next - prevM)) * 100) : 100;
+  return `<section class="section card streak" aria-labelledby="h-streak">
+    <div class="streak-main">
+      <div class="flame-big ${st.readToday ? "lit" : st.cur ? "" : "out"}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5-1.6 5.2-3 7.6C7.6 12 7.5 14 8.3 15.6 6.6 15 5.6 13.4 5.7 11.6 4 13.4 3.8 16 4.7 18c1.4 3 4.4 4.4 7.3 4.4 4.4 0 8-3.1 8-7.6 0-3.6-2-5.4-3.4-7.3-.4 1.7-1.2 2.8-2.4 3.4C15.4 7.6 14.6 4.3 12 2z"/></svg></div>
+      <div>
+        <h2 id="h-streak">${st.cur ? `${nDni(st.cur)} v rade` : "Séria čítania"}</h2>
+        <p class="muted">${todayTxt}</p>
+        ${st.next ? `<div class="bar" role="progressbar" aria-valuenow="${st.cur}" aria-valuemin="${prevM}" aria-valuemax="${st.next}" aria-label="Do ďalšieho odznaku"><i style="width:${np}%"></i></div>
+          <div class="prog-label"><span>Ďalší odznak: ${MS_NAMES[st.next]} (${nDni(st.next)})</span><b>ešte ${st.next - st.cur}</b></div>` : `<p><b>Máš všetky odznaky. Klobúk dole!</b></p>`}
+      </div>
+    </div>
+    <div class="week">
+      <div class="week-head"><b>Tento týždeň: ${st.weekDone} z ${st.weekGoal} dní</b>${st.weekDone >= st.weekGoal ? '<span class="chip">Cieľ splnený</span>' : ""}</div>
+      <ol class="week-days">${st.week.map((x, i) => `<li class="${x.ok ? "ok" : x.joker ? "joker" : ""}${x.today ? " today" : ""}${x.future ? " future" : ""}"><span class="dot" aria-hidden="true"></span><span>${DOW[i]}</span><span class="sr">${x.ok ? "čítala si" : x.joker ? "žolík" : x.future ? "ešte len príde" : x.today ? "dnes zatiaľ nie" : "nečítala si"}</span></li>`).join("")}</ol>
+      <p class="hint">${st.weeks ? `Týždenný cieľ si splnila ${st.weeks}× za sebou. ` : ""}${st.jokerOn ? (st.jokerLeft ? "Žolík na tento týždeň máš: jeden vynechaný deň sériu nepreruší." : "Žolíka si tento týždeň už minula, v pondelok dostaneš nový.") : ""}</p>
+    </div>
+  </section>`;
 }
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
@@ -311,7 +381,7 @@ function renderHome() {
       <h1>${greeting()}</h1>
       <p>${TAGLINES[state.settings.genre]}</p>
       <div class="stats-mini">
-        <div class="stat flame"><b>${st.cur}</b><span>${plural(st.cur, "deň", "dni", "dní")} v rade${st.cur && !st.readToday ? " – dnes ešte nie!" : ""}</span></div>
+        <div class="stat flame"><b>${st.cur}</b><span>${plural(st.cur, "deň", "dni", "dní")} v rade${st.cur && !st.readToday ? " – dnes ešte nie" : ""}</span></div>
         <div class="stat"><b>${done.length}</b><span>${plural(done.length, "kniha", "knihy", "kníh")} v roku ${y}</span></div>
         <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>${plural(pages, "strana", "strany", "strán")} v roku ${y}</span></div>
       </div>
@@ -325,6 +395,8 @@ function renderHome() {
       </div>
     </div>
   </section>
+
+  ${streakCard(st)}
 
   ${inboxHTML()}
 
@@ -694,13 +766,15 @@ function renderStats() {
   const topA = Object.entries(authors).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const maxA = Math.max(1, ...topA.map((a) => a[1]));
   // heatmap: last 26 weeks
-  const days = {};
-  state.books.forEach((b) => (b.log || []).forEach((l) => (days[l.d] = (days[l.d] || 0) + 1)));
   const t = today();
   const dow = (parseD(t).getDay() + 6) % 7; // Monday = 0
   const start = addDays(t, -(25 * 7 + dow));
   const cells = [];
-  for (let d = start; d <= t; d = addDays(d, 1)) { const n = days[d] || 0; cells.push(`<i class="${n ? "l" + Math.min(3, n) : ""}${d === t ? " today" : ""}" title="${fmtD(d)}${n ? " – čítala si" : ""}"></i>`); }
+  for (let d = start; d <= t; d = addDays(d, 1)) {
+    const x = st.info[d], ok = st.ok(d), jk = st.jokerDays.has(d);
+    const lvl = ok ? (x.n >= st.min * 5 ? "l3" : x.n >= st.min * 2 ? "l2" : "l1") : jk ? "jk" : x ? "l0" : "";
+    cells.push(`<i class="${lvl}${d === t ? " today" : ""}" title="${fmtD(d)}${x && x.n ? ` – ${nStran(x.n)}` : ok ? " – čítala si" : ""}${jk ? " – žolík" : ""}"></i>`);
+  }
   const fastest = done.filter((b) => b.startDate && b.endDate).sort((a, b) => daysBetween(a.startDate, a.endDate) - daysBetween(b.startDate, b.endDate))[0];
   const longest = [...done].sort((a, b) => (b.pages || 0) - (a.pages || 0))[0];
 
@@ -712,15 +786,20 @@ function renderStats() {
       <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>prečítaných strán</span></div>
       <div class="stat"><b>${avg ? avg.toFixed(1).replace(".", ",") : "–"}</b><span>priemerné hodnotenie</span></div>
       <div class="stat"><b>${avgDur || "–"}</b><span>${avgDur ? plural(avgDur, "deň", "dni", "dní") : "dní"} priemerne na knihu</span></div>
-      <div class="stat flame"><b>${st.cur}</b><span>aktuálny streak</span></div>
-      <div class="stat"><b>${st.best}</b><span>najdlhší streak</span></div>
+      <div class="stat flame"><b>${st.cur}</b><span>${plural(st.cur, "deň", "dni", "dní")} v rade teraz</span></div>
+      <div class="stat"><b>${st.best}</b><span>najdlhšia séria</span></div>
     </div>
     <section class="section card" aria-labelledby="h-m"><h2 id="h-m">Knihy po mesiacoch</h2>
       <div class="months">${perMonth.map((n, i) => `<div class="m ${n ? "" : "zero"}"><b>${n || ""}</b><i style="height:${(n / maxM) * 100}%"></i><span>${MONTHS[i]}</span></div>`).join("")}</div>
     </section>
     <section class="section card" aria-labelledby="h-h"><h2 id="h-h">Dni čítania</h2>
-      <p class="muted">Posledných 26 týždňov. Každý zápis pokroku je jeden deň čítania. Najdlhšia séria: ${nDni(st.best)}.</p>
+      <p class="muted">Posledných 26 týždňov. Deň sa počíta, keď prečítaš aspoň ${nStran(st.min)} alebo dočítaš knihu. Najdlhšia séria: ${nDni(st.best)}.</p>
       <div class="heat" role="img" aria-label="Kalendár dní čítania">${cells.join("")}</div>
+      <div class="heat-legend" aria-hidden="true"><span><i class="l0"></i>menej ako ${st.min} strán</span><span><i class="l1"></i>splnený deň</span><span><i class="l3"></i>${st.min * 5}+ strán</span>${st.jokerOn ? '<span><i class="jk"></i>žolík</span>' : ""}</div>
+    </section>
+    <section class="section card" aria-labelledby="h-b"><h2 id="h-b">Odznaky za sériu</h2>
+      <p class="muted">Za každý míľnik dní čítania v rade dostaneš odznak. Ostanú ti, aj keď sa séria preruší.</p>
+      ${badgesHTML(st)}
     </section>
     <div class="two section">
       <section class="card" aria-labelledby="h-r"><h2 id="h-r">Hodnotenia</h2>
@@ -1267,29 +1346,41 @@ function openProgress(id) {
       ${b.pages ? `<input id="pgRange" type="range" min="0" max="${b.pages}" value="${b.currentPage || 0}" aria-label="Posuvník strany" style="width:100%;margin:16px 0 4px;accent-color:var(--accent);min-height:32px">` : ""}
       <div class="row" style="margin:10px 0 18px">${[10, 25, 50].map((n) => `<button type="button" class="btn ghost small" data-plus="${n}">+${n}</button>`).join("")}</div>
       <button class="btn" style="width:100%">Uložiť</button>
-      <p class="hint">Uložením sa dnešok počíta do tvojho streaku.</p>
+      <p class="hint" id="pgHint"></p>
     </form>`;
-  const inp = $("#pgIn", d), rng = $("#pgRange", d);
-  if (rng) { rng.oninput = () => (inp.value = rng.value); inp.oninput = () => (rng.value = inp.value); }
+  const inp = $("#pgIn", d), rng = $("#pgRange", d), hint = $("#pgHint", d);
+  const st0 = streaks(), startP = (b.log.at(-1)?.d === today() ? b.log.at(-1).s : b.currentPage) || 0;
+  const others = st0.todayPages - (b.log.at(-1)?.d === today() && b.log.at(-1).s != null ? Math.max(0, b.log.at(-1).p - b.log.at(-1).s) : 0);
+  const upd = () => {
+    const tot = others + Math.max(0, (+inp.value || 0) - startP);
+    hint.textContent = st0.readToday ? `Dnešok máš splnený (${nStran(Math.max(tot, st0.todayPages))} dnes).` : tot >= st0.min ? `S týmto máš dnes ${nStran(tot)}, deň sa počíta do série.` : `Dnes ${nStran(tot)}. Do série sa deň počíta od ${nStran(st0.min)}.`;
+  };
+  if (rng) rng.addEventListener("input", () => (inp.value = rng.value));
+  inp.addEventListener("input", () => { if (rng) rng.value = inp.value; upd(); });
+  rng && rng.addEventListener("input", upd);
   $$("[data-plus]", d).forEach((x) => (x.onclick = () => { inp.value = Math.min(max, (+inp.value || 0) + +x.dataset.plus); if (rng) rng.value = inp.value; }));
   $("#progForm", d).onsubmit = (e) => {
     e.preventDefault();
     const before = streaks().readToday;
     const p = Math.max(0, Math.min(max, Math.round(+inp.value || 0)));
+    const prevP = b.currentPage || 0;
     b.currentPage = p;
-    logDay(b, p);
+    logDay(b, p, prevP);
     save(); d.close();
     if (b.pages && p >= b.pages) { finishBook(b.id); return; }
     render(); if ($("#bookDlg").open && openId === b.id) openBook(b.id);
-    const st = streaks();
-    toast(!before ? `Super! Streak: ${nDni(st.cur)} v rade.` : "Pokrok uložený.");
+    const st = streaks(), m = checkMilestones();
+    if (m) { ZScenes.celebrate(state.settings.genre); toast(`Nový odznak: ${MS_NAMES[m]}! ${nDni(m)} čítania v rade.`); }
+    else toast(!before && st.readToday ? `Super! Séria: ${nDni(st.cur)} v rade.` : !st.readToday ? `Uložené. Dnes ešte ${nStran(st.min - st.todayPages)} do splnenia dňa.` : "Pokrok uložený.");
   };
-  d.showModal(); inp.select();
+  upd(); d.showModal(); inp.select();
 }
 function finishBook(id) {
   const b = book(id); if (!b) return;
   setShelf(b, "read");
+  const m = checkMilestones();
   render();
+  if (m) setTimeout(() => toast(`Nový odznak: ${MS_NAMES[m]}! ${nDni(m)} čítania v rade.`), 2600);
   openBook(id, "#rateBlock [data-rate]");
   toast(`Dočítané! Ako sa ti „${b.title}“ páčila?`);
 }
@@ -1311,6 +1402,14 @@ function openSettings() {
         <label>Ročný cieľ (počet kníh)<input id="goalIn" type="number" min="1" max="500" inputmode="numeric" value="${s.goal}"></label>
       </div>
       <div class="block card">
+        <h3>Séria čítania</h3>
+        <div class="grid2" style="margin-top:0">
+          <label>Koľko strán denne sa počíta<input id="dpIn" type="number" min="1" max="300" inputmode="numeric" value="${s.dailyPages || 10}"></label>
+          <label>Týždenný cieľ (dní z 7)<input id="wgIn" type="number" min="1" max="7" inputmode="numeric" value="${s.weekGoal || 5}"></label>
+        </div>
+        <label class="switch" style="margin-top:12px"><span>Žolík<br><small class="muted" style="font-weight:400">Jeden vynechaný deň v týždni sériu nepreruší.</small></span><input type="checkbox" id="jkSw" ${s.joker !== false ? "checked" : ""}></label>
+      </div>
+      <div class="block card">
         <h3>Účet</h3>
         ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>`
           : `<p class="muted">Knihy sa teraz ukladajú iba v tomto prehliadači. Prihlasovanie (aby si mala knihy aj v mobile a mohli ho používať kamošky) zapneš podľa návodu v súbore README.</p>`}
@@ -1328,6 +1427,9 @@ function openSettings() {
   $("#animSw", d).onchange = (e) => { s.calm = !e.target.checked; save(); applyTheme(); };
   $("#nmIn", d).onchange = (e) => { s.name = e.target.value.trim(); save(); render(); };
   $("#goalIn", d).onchange = (e) => { s.goal = Math.max(1, +e.target.value || 1); save(); render(); };
+  $("#dpIn", d).onchange = (e) => { s.dailyPages = Math.min(300, Math.max(1, Math.round(+e.target.value || 10))); e.target.value = s.dailyPages; save(); render(); };
+  $("#wgIn", d).onchange = (e) => { s.weekGoal = Math.min(7, Math.max(1, Math.round(+e.target.value || 5))); e.target.value = s.weekGoal; save(); render(); };
+  $("#jkSw", d).onchange = (e) => { s.joker = e.target.checked; save(); render(); };
   const lo = $("#logoutBtn", d); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
   const json = () => JSON.stringify({ app: "zalozka", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
   $("#expBtn", d).onclick = () => {
