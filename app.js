@@ -248,7 +248,7 @@ function logDay(b, page, from) {
 }
 
 /* ---------- stats & streaks ---------- */
-const MILESTONES = [7, 30, 100, 150, 200, 250, 365];
+const MILESTONES = [5, 7, 10, 20, 30, 60, 90, 100, 150, 200, 250, 365];
 const weekStart = (d) => addDays(d, -((parseD(d).getDay() + 6) % 7)); // Monday
 // per day: pages read (n), finished a book (fin), old entry without start page (old)
 function dayInfo() {
@@ -298,11 +298,11 @@ function checkMilestones() {
   if (hit) save();
   return hit;
 }
-const MS_NAMES = { 7: "Týždeň", 30: "Mesiac", 100: "Stovka", 150: "Stopäťdesiatka", 200: "Dvestovka", 250: "Dvestopäťdesiatka", 365: "Celý rok" };
+const MS_NAMES = { 5: "Rozbeh", 7: "Týždeň", 10: "Desiatka", 20: "Dvadsiatka", 30: "Mesiac", 60: "Dva mesiace", 90: "Tri mesiace", 100: "Stovka", 150: "Stopäťdesiatka", 200: "Dvestovka", 250: "Dvestopäťdesiatka", 365: "Celý rok" };
 function badgesHTML(st) {
   return `<ul class="badges" role="list">${MILESTONES.map((m) => {
     const got = badgeDate(m, st);
-    const tier = m >= 200 ? "gold" : m >= 100 ? "silver" : "bronze";
+    const tier = m >= 150 ? "gold" : m >= 30 ? "silver" : "bronze";
     return `<li class="badge ${got ? tier : "locked"}" title="${got ? `Získané${got !== "earned" ? " " + fmtD(got) : ""}` : `Ešte nemáš: ${nDni(m)} v rade`}">
       <span class="medal" aria-hidden="true"><b>${m}</b><small>dní</small></span>
       <span class="b-name">${MS_NAMES[m]}</span><span class="sr">${got ? "získaný odznak" : "zatiaľ nezískaný odznak"}: ${nDni(m)} v rade</span></li>`;
