@@ -34,7 +34,7 @@ const reduceMotion = () => document.documentElement.classList.contains("calm") |
 
 /* ---------- storage ---------- */
 const LS_KEY = "zalozka:v1";
-const defaults = () => ({ books: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
+const defaults = () => ({ books: [], decor: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
 const LocalStore = {
   kind: "local",
@@ -233,7 +233,7 @@ function setShelf(b, shelf) {
     if (!b.startDate) b.startDate = today();
     if (!b.endDate) b.endDate = today();
     if (b.pages) b.currentPage = b.pages;
-    if (prev !== "read") { logDay(b, b.currentPage, prevPage); ZScenes.celebrate(state.settings.genre); }
+    if (prev !== "read") { logDay(b, b.currentPage, prevPage); ZScenes.celebrate(state.settings.genre); creditProgress(b, b.pages || b.currentPage || 0, true); }
   }
   if (shelf !== "read") b.endDate = "";
   save();
@@ -461,6 +461,13 @@ const LIB_SORTERS = {
 };
 let shelfView = localStorage.getItem("zalozka:shelfView") || "spines";
 const shelfBooks = (shelf, sorter = LIB_SORTERS.manual) => state.books.filter((b) => b.shelf === shelf).sort(sorter);
+// zóna = polica hlavnej skrinky (reading/want/read) alebo vlastná skrinka „c:<id>“
+const inCase = (b) => !!(b.caseId && caseById(b.caseId));
+function zoneBooks(zone, sorter = LIB_SORTERS.manual) {
+  if (zone.startsWith("c:")) { const id = zone.slice(2); return state.books.filter((b) => b.caseId === id).sort(sorter); }
+  return state.books.filter((b) => b.shelf === zone && (libShelf !== "all" || !inCase(b))).sort(sorter);
+}
+const bookZone = (b) => (inCase(b) ? "c:" + b.caseId : b.shelf);
 
 function shelfBook(b) {
   const h = hueOf(b.id + b.title);
@@ -529,10 +536,20 @@ function renderLibrary() {
   const counts = { reading: 0, want: 0, read: 0 };
   state.books.forEach((b) => counts[b.shelf]++);
   const f = libFilter.toLowerCase();
-  const zones = libShelf === "all" ? SHELF_ORDER : [libShelf];
+  const all = libShelf === "all";
+  const zones = all ? SHELF_ORDER : [libShelf];
+  const showDecor = !f && all;
   const tabs = [["all", "Celá knižnica", state.books.length], ...SHELF_ORDER.map((k) => [k, SHELVES[k], counts[k]])];
+  const sorter = LIB_SORTERS[libSort] || LIB_SORTERS.manual;
+  const filt = (list) => (f ? list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f)) : list);
+  const empty = f ? "Nič som tu nenašla" : "Prázdna polica – pretiahni sem knihu";
+  const cases = all ? caseList() : [];
   $("#main").innerHTML = `
-    <h1>Moja knižnica</h1>
+    <div class="lib-top">
+      <h1>Moja knižnica</h1>
+      <div class="lib-shop"><button type="button" class="btn small" data-act="shop">Obchod s dekoráciami</button></div>
+    </div>
+    ${creditsNote()}
     <div class="shelf-tabs" role="group" aria-label="Polička">
       ${tabs.map(([k, v, n]) => `<button type="button" data-shelftab="${k}" aria-pressed="${k === libShelf}">${v}<span class="count">${n}</span></button>`).join("")}
     </div>
@@ -548,18 +565,21 @@ function renderLibrary() {
         <button type="button" data-view="covers" aria-pressed="${shelfView === "covers"}">Obálkou</button>
       </div>
     </div>
-    <p class="hint dnd-hint" id="dndHelp">Knihy môžeš preskladať: myšou ich chyť a potiahni, na mobile podrž prst na knihe a potom ťahaj. Presunom na inú policu zmeníš, či ju čítaš, chceš čítať alebo máš prečítanú. Klávesnicou: Alt + šípky.</p>
-    <div class="case view-${shelfView}">
-      ${zones.map((z) => {
-        let list = shelfBooks(z, LIB_SORTERS[libSort] || LIB_SORTERS.manual);
-        if (f) list = list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f));
-        const empty = f ? "Nič som tu nenašla" : "Prázdna polica – pretiahni sem knihu";
-        return `<section class="case-sec" aria-label="${SHELVES[z]}">
+    <p class="hint dnd-hint" id="dndHelp">Knihy aj dekorácie môžeš preskladať: myšou ich chyť a potiahni, na mobile podrž prst a potom ťahaj. Presunom na inú policu zmeníš, či knihu čítaš, chceš čítať alebo máš prečítanú. Klávesnicou: Alt + šípky.</p>
+    <div class="case view-${shelfView}" data-wood="${esc(state.settings.mainWood || "auto")}">
+      ${all ? `<button type="button" class="case-edit" data-case-edit="main" aria-label="Drevo a farba hlavnej skrinky">${PENCIL}</button>` : ""}
+      ${zones.map((z) => `<section class="case-sec" aria-label="${SHELVES[z]}">
           <div class="case-head"><span class="plate">${SHELVES[z]}<small>${counts[z]}</small></span></div>
-          <div class="books" data-zone="${z}" data-empty="${esc(empty)}">${list.map(shelfBook).join("")}</div>
-        </section>`;
-      }).join("")}
+          ${zoneHTML(z, filt(zoneBooks(z, sorter)), empty, showDecor)}
+        </section>`).join("")}
     </div>
+    ${cases.map((c) => `<div class="case view-${shelfView}" data-wood="${esc(c.wood || "dub")}">
+      <button type="button" class="case-edit" data-case-edit="${c.id}" aria-label="Upraviť skrinku ${esc(c.name)}">${PENCIL}</button>
+      <section class="case-sec" aria-label="${esc(c.name)}">
+        <div class="case-head"><span class="plate">${esc(c.name)}<small>${zoneBooks("c:" + c.id).length}</small></span></div>
+        ${zoneHTML("c:" + c.id, filt(zoneBooks("c:" + c.id, sorter)), f ? "Nič som tu nenašla" : "Prázdna skrinka – pretiahni sem knihy alebo dekorácie", showDecor)}
+      </section></div>`).join("")}
+    ${all && !f ? `<div class="add-case"><button type="button" class="btn ghost" data-act="case-new">${PLUS} Pridať skrinku</button><span class="muted">Skrinky sú zadarmo. Môžeš si do nich uložiť napríklad srdcovky alebo celú sériu.</span></div>` : ""}
     ${state.books.length ? "" : `<div class="empty"><h3>Knižnica je zatiaľ prázdna</h3><p>Pridaj prvú knihu a postaví sa na policu.</p><button class="btn" data-act="add">Pridať knihu</button></div>`}
     <div id="dndLive" class="sr" aria-live="polite"></div>`;
   const inp = $("#libq");
@@ -574,29 +594,45 @@ function renderLibrary() {
 function freezeOrder() {
   if (libSort === "manual") return;
   const sorter = LIB_SORTERS[libSort] || LIB_SORTERS.manual;
-  SHELF_ORDER.forEach((s) => shelfBooks(s, sorter).forEach((b, i) => (b.order = i)));
+  [...SHELF_ORDER, ...caseList().map((c) => "c:" + c.id)].forEach((z) => zoneBooks(z, sorter).forEach((b, i) => (b.order = i)));
   libSort = "manual";
   const sel = $("#libsort"); if (sel) sel.value = "manual";
 }
 
-// uloží nové poradie podľa toho, kde v DOM-e stojí kniha `id`
-function commitMove(id, zoneEl) {
-  const b = book(id); if (!b) return;
+// uloží nové poradie podľa toho, kde v DOM-e stojí kniha (alebo dekorácia) `id`
+function commitMove(id, zoneEl, fromZone) {
   const zone = zoneEl.dataset.zone;
-  const ids = $$(".sb", zoneEl).map((e) => e.dataset.id);
+  const fromEl = fromZone && fromZone !== zone ? $(`.books[data-zone="${fromZone}"]`) : null;
+  const live = $("#dndLive");
+  if (id[0] === "d") {
+    const d = decorById(id.slice(1)); if (!d) return;
+    d.zone = zone;
+    syncDecor(zoneEl); if (fromEl) syncDecor(fromEl);
+    save();
+    if (live) live.textContent = `${DECOR[d.item].n}: ${zoneName(zone)}.`;
+    return;
+  }
+  const b = book(id); if (!b) return;
+  const ids = $$(".sb:not(.deco)", zoneEl).map((e) => e.dataset.id);
   const at = ids.indexOf(id);
-  const full = shelfBooks(zone).filter((x) => x.id !== id);
+  const full = zoneBooks(zone).filter((x) => x.id !== id);
   const next = ids.slice(at + 1).map(book).find(Boolean), prev = ids.slice(0, at).reverse().map(book).find(Boolean);
   let pos = next ? full.indexOf(next) : prev ? full.indexOf(prev) + 1 : full.length;
   if (pos < 0) pos = full.length;
-  const snap = JSON.stringify(b), from = b.shelf;
+  const snap = JSON.stringify(b), from = fromZone || bookZone(b);
   full.splice(pos, 0, b);
   full.forEach((x, i) => (x.order = i));
+  syncDecor(zoneEl); if (fromEl) syncDecor(fromEl);
   if (from !== zone) {
-    setShelf(b, zone);
-    toast(`„${b.title}“ je teraz na polici ${SHELVES[zone]}.`, { label: "Späť", fn: () => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, JSON.parse(snap)); save(); render(); } });
+    const undo = { label: "Späť", fn: () => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, JSON.parse(snap)); save(); render(); } };
+    if (zone.startsWith("c:")) { b.caseId = zone.slice(2); save(); toast(`„${b.title}“ je teraz v skrinke ${zoneName(zone)}.`, undo); }
+    else {
+      delete b.caseId;
+      if (b.shelf !== zone) setShelf(b, zone); else save();
+      toast(`„${b.title}“ je teraz na polici ${SHELVES[zone]}.`, undo);
+    }
   } else save();
-  const live = $("#dndLive"); if (live) live.textContent = `${b.title}: polica ${SHELVES[zone]}, ${pos + 1}. miesto.`;
+  if (live) live.textContent = `${b.title}: ${zoneName(zone)}, ${pos + 1}. miesto.`;
 }
 
 (function bookDrag() {
@@ -681,10 +717,10 @@ function commitMove(id, zoneEl) {
       a.onfinish = done;
     }
     const moved = !cancel;
-    const id = el.dataset.id, zone = el.parentElement;
+    const id = el.dataset.id, zone = el.parentElement, fromZone = drag.zone.dataset.zone;
     drag = null;
     swallowClick = true; setTimeout(() => (swallowClick = false), 50);
-    if (moved) { commitMove(id, zone); setTimeout(() => { if (route() === "kniznica") { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 180); }
+    if (moved) { commitMove(id, zone, fromZone); setTimeout(() => { if (route() === "kniznica") { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 180); }
   }
 
   // myš
@@ -731,7 +767,7 @@ function commitMove(id, zoneEl) {
   // klávesnica: Alt + ←/→ posúva v rámci police, Alt + ↑/↓ na inú policu
   document.addEventListener("keydown", (e) => {
     const el = e.altKey && e.target.closest && e.target.closest(".books .sb"); if (!el) return;
-    const zone = el.parentElement, zs = $$(".books");
+    const zone = el.parentElement, zs = $$(".books"), fromZone = zone.dataset.zone;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault(); freezeOrder();
       const sib = e.key === "ArrowLeft" ? el.previousElementSibling : el.nextElementSibling; if (!sib) return;
@@ -742,11 +778,328 @@ function commitMove(id, zoneEl) {
       to.appendChild(el);
     } else return;
     const id = el.dataset.id;
-    commitMove(id, el.parentElement);
+    commitMove(id, el.parentElement, fromZone);
     renderLibrary();
     const n = $(`.sb[data-id="${id}"]`); n && n.focus();
   });
 })();
+
+/* ---------- skrinky, dekorácie a kredity ---------- */
+const PENCIL = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-9.5a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6 2.8 2.8z" fill="currentColor"/></svg>';
+const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>';
+// drevo a farby skriniek (fotky dreva Poly Haven CC0; farebné = natreté bielené drevo)
+const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"]];
+// dekorácie: fotorealistické rendery 3D skenov Poly Haven (CC0) v img/dekor/
+// n = názov, c = kategória, p = cena (platí cenník v databáze), h = výška voči knihe, a = pomer šírka/výška obrázka
+const DECOR = {
+  "zarazka-mosadz": { n: "Mosadzná zarážka", c: "Zarážky", p: 150, h: 0.72, a: 0.82 },
+  "zarazka-orech": { n: "Orechová zarážka", c: "Zarážky", p: 150, h: 0.72, a: 0.777 },
+  "svietnik-drevo": { n: "Drevený svietnik", c: "Sviečky", p: 150, h: 0.9, a: 0.413 },
+  "svietnik-mosadz": { n: "Mosadzný svietnik", c: "Sviečky", p: 200, h: 1.06, a: 0.253 },
+  "svietnik-trojramenny": { n: "Trojramenný svietnik", c: "Sviečky", p: 250, h: 1.0, a: 0.633 },
+  "kandelaber": { n: "Kandelábr", c: "Sviečky", p: 300, h: 1.1, a: 0.48 },
+  "aloe": { n: "Aloe v kvetináči", c: "Rastlinky", p: 300, h: 0.78, a: 0.62 },
+  "stromcek": { n: "Stromček v terakote", c: "Rastlinky", p: 450, h: 1.08, a: 0.427 },
+  "kvetina-listy": { n: "Veľká izbová rastlina", c: "Rastlinky", p: 600, h: 0.95, a: 0.833 },
+  "vaza-biela": { n: "Biela váza", c: "Vázy", p: 350, h: 0.9, a: 0.487 },
+  "vaza-mosadz": { n: "Mosadzná váza", c: "Vázy", p: 400, h: 0.82, a: 0.397 },
+  "vaza-porcelan": { n: "Porcelánová váza", c: "Vázy", p: 500, h: 1.0, a: 0.553 },
+  "petrolejka": { n: "Petrolejka", c: "Lampičky", p: 600, h: 0.95, a: 0.373 },
+  "lampas-drevo": { n: "Drevený lampáš", c: "Lampičky", p: 700, h: 1.04, a: 0.523 },
+  "olejova-lampa": { n: "Olejová lampa s ružami", c: "Lampičky", p: 800, h: 1.1, a: 0.39 },
+  "stolova-lampa": { n: "Stolová lampa", c: "Lampičky", p: 900, h: 0.98, a: 0.627 },
+  "svetielka": { n: "Svetielka", c: "Svetielka", p: 800, h: 0, a: 7.143, top: true },
+  "slon": { n: "Vyrezávaný slon", c: "Sošky", p: 1000, h: 0.55, a: 1.163 },
+  "macka": { n: "Kamenná mačka", c: "Sošky", p: 1100, h: 0.9, a: 0.467 },
+  "kon": { n: "Porcelánový kôň", c: "Sošky", p: 1200, h: 0.82, a: 0.697 },
+  "busta": { n: "Mramorová busta", c: "Sošky", p: 1500, h: 1.04, a: 0.503 },
+  "lod": { n: "Model plachetnice", c: "Sošky", p: 1500, h: 0.92, a: 0.98 },
+  "budik": { n: "Starý budík", c: "Ostatné", p: 500, h: 0.62, a: 0.753 },
+  "truhlica": { n: "Kovaná truhlica", c: "Ostatné", p: 700, h: 0.6, a: 1.447 },
+};
+const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Ostatné"];
+const decorImg = (item) => `img/dekor/${item}.webp?v=1`;
+const caseList = () => (state.settings.cases ||= []);
+const caseById = (id) => caseList().find((c) => c.id === id);
+const decorList = () => (state.decor ||= []);
+const decorById = (id) => decorList().find((d) => String(d.id) === String(id));
+const zoneName = (z) => (z && z.startsWith("c:") ? (caseById(z.slice(2)) || {}).name || "Skrinka" : SHELVES[z] || "sklad");
+const allZones = () => [...SHELF_ORDER, ...caseList().map((c) => "c:" + c.id)];
+const nKreditov = (n) => `${n.toLocaleString("sk-SK")} ${plural(Math.abs(n), "kredit", "kredity", "kreditov")}`;
+
+function zoneHTML(z, list, empty, showDecor) {
+  const decos = showDecor ? decorList().filter((d) => d.zone === z && DECOR[d.item]) : [];
+  const flow = decos.filter((d) => !DECOR[d.item].top).sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
+  let html = "", j = 0;
+  list.forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) html += decoHTML(flow[j++]); html += shelfBook(b); });
+  while (j < flow.length) html += decoHTML(flow[j++]);
+  const top = decos.filter((d) => DECOR[d.item].top).slice(0, 1).map((d) => `<button type="button" class="deco-lights" data-deco="${d.id}" aria-label="${esc(DECOR[d.item].n)} – dekorácia, otvoriť možnosti"><img src="${decorImg(d.item)}" alt="" draggable="false"></button>`).join("");
+  return `<div class="books" data-zone="${z}" data-empty="${esc(empty)}">${top}${html}</div>`;
+}
+function decoHTML(d) {
+  const it = DECOR[d.item];
+  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy"></span></button>`;
+}
+// pozícia dekorácie = počet kníh pred ňou na tej istej polici
+function syncDecor(zoneEl) {
+  if (!zoneEl || libFilter || libShelf !== "all") return;
+  let n = 0;
+  $$(".sb", zoneEl).forEach((el) => {
+    if (el.classList.contains("deco")) { const d = decorById(el.dataset.deco); if (d) { d.zone = zoneEl.dataset.zone; d.pos = n; } }
+    else n++;
+  });
+}
+
+/* skrinky: pridať, premenovať, drevo, odstrániť */
+function woodPicker(cur, withAuto) {
+  return `<fieldset class="woods"><legend>Drevo alebo farba</legend>${WOODS.filter(([k]) => withAuto || k !== "auto").map(([k, v]) => `
+    <label class="wood-opt"><input type="radio" name="wood" value="${k}" ${k === cur ? "checked" : ""}><span class="sw" data-wood="${k}"></span><span>${v}</span></label>`).join("")}</fieldset>`;
+}
+function openCaseEdit(id) {
+  const d = $("#miniDlg"), main = id === "main", isNew = id === "new";
+  const c = main || isNew ? null : caseById(id); if (!main && !isNew && !c) return;
+  const name = isNew ? `Skrinka ${caseList().length + 2}` : c ? c.name : "";
+  const cur = main ? state.settings.mainWood || "auto" : c ? c.wood || "dub" : "dub";
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>${isNew ? "Nová skrinka" : main ? "Hlavná skrinka" : "Upraviť skrinku"}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="caseForm">
+      ${main ? `<p class="muted" style="margin-bottom:12px">V hlavnej skrinke sú police Čítam, Chcem si prečítať a Prečítané.</p>` : `<label>Názov skrinky<input id="caseName" maxlength="40" required value="${esc(name)}"></label>`}
+      ${woodPicker(cur, main)}
+      <button class="btn" style="width:100%;margin-top:14px">${isNew ? "Pridať skrinku" : "Uložiť"}</button>
+      ${c ? `<button type="button" class="btn quiet" id="caseDel" style="width:100%;margin-top:8px">Odstrániť skrinku</button><p class="hint">Knihy sa vrátia na svoje police v hlavnej skrinke a dekorácie do skladu.</p>` : ""}
+    </form>`;
+  $("#caseForm", d).onsubmit = (e) => {
+    e.preventDefault();
+    const wood = ($('input[name="wood"]:checked', d) || {}).value || "dub";
+    if (main) state.settings.mainWood = wood;
+    else if (isNew) caseList().push({ id: uid(), name: $("#caseName", d).value.trim() || name, wood });
+    else { c.name = $("#caseName", d).value.trim() || c.name; c.wood = wood; }
+    save(); d.close(); libShelf = "all"; render();
+    if (isNew) toast("Nová skrinka stojí v knižnici. Pretiahni do nej knihy alebo dekorácie.");
+  };
+  const del = $("#caseDel", d);
+  if (del) del.onclick = () => {
+    const snap = JSON.stringify({ cases: caseList(), books: state.books.filter((b) => b.caseId === c.id).map((b) => b.id), decor: decorList().filter((x) => x.zone === "c:" + c.id).map((x) => x.id) });
+    state.settings.cases = caseList().filter((x) => x.id !== c.id);
+    state.books.forEach((b) => { if (b.caseId === c.id) delete b.caseId; });
+    decorList().forEach((x) => { if (x.zone === "c:" + c.id) x.zone = null; });
+    save(); d.close(); render();
+    toast(`Skrinka „${c.name}“ je preč.`, { label: "Späť", fn: () => { const o = JSON.parse(snap); state.settings.cases = o.cases; o.books.forEach((id) => { const b = book(id); if (b) b.caseId = c.id; }); o.decor.forEach((id) => { const x = decorById(id); if (x) x.zone = "c:" + c.id; }); save(); render(); } });
+  };
+  d.showModal();
+}
+
+/* dekorácia: presunúť alebo odložiť do skladu */
+function openDeco(id) {
+  const x = decorById(id); if (!x || !DECOR[x.item]) return;
+  const it = DECOR[x.item], d = $("#miniDlg");
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>${esc(it.n)}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="decoForm">
+      <div class="deco-preview"><img src="${decorImg(x.item)}" alt=""></div>
+      <label>Kde stojí<select id="decoZone">
+        ${allZones().map((z) => `<option value="${z}" ${z === x.zone ? "selected" : ""}>${esc(z.startsWith("c:") ? "Skrinka " + zoneName(z) : "Polica " + zoneName(z))}</option>`).join("")}
+        <option value="" ${!x.zone ? "selected" : ""}>V sklade (nevidno ju)</option>
+      </select></label>
+      <button class="btn" style="width:100%;margin-top:14px">Uložiť</button>
+      <p class="hint">${it.top ? "Svetielka visia hore na polici." : "Na polici ju posunieš aj ťahaním, ako knihu."}</p>
+    </form>`;
+  $("#decoForm", d).onsubmit = (e) => {
+    e.preventDefault();
+    const z = $("#decoZone", d).value || null;
+    if (z !== x.zone) { x.zone = z; x.pos = 1e9; }
+    save(); d.close(); libShelf = "all"; render();
+  };
+  d.showModal();
+}
+
+/* kredity (počíta ich databáza, appka iba zobrazuje) */
+let credits = null; // { balance, pending, today, starter, inventory, shop } alebo { missing: true }
+const creditsOn = () => !!(store === CloudStore && user && credits && !credits.missing);
+const normKey = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
+function creditKey(b) {
+  const i = cleanIsbn(b.isbn);
+  return i.length >= 10 ? "isbn:" + i : "t:" + normKey(b.title) + "|" + normKey((b.authors || [])[0]);
+}
+const fnMissing = (e) => e && (e.code === "PGRST202" || e.code === "42883" || /could not find the function|does not exist/i.test(e.message || ""));
+function coinsHTML() {
+  if (!creditsOn()) return "";
+  return `<span class="coins" title="Tvoje kredity"><span class="coin" aria-hidden="true"></span><b class="coins-n">${credits.balance.toLocaleString("sk-SK")}</b><span class="sr">kreditov</span></span>`;
+}
+function creditsNote() {
+  if (store !== CloudStore || !user) return `<p class="hint credits-note">Kredity za čítanie a obchod s dekoráciami fungujú po prihlásení.</p>`;
+  if (credits && credits.missing) return `<p class="hint credits-note">Kredity a obchod zapneš, keď v Supabase raz spustíš súbor <b>kredity.sql</b> (SQL Editor → New query → vložiť → Run).</p>`;
+  return "";
+}
+function updateCoins() {
+  const chip = $("#coinChip");
+  if (chip) {
+    chip.hidden = !creditsOn();
+    if (creditsOn()) { $(".coins-n", chip).textContent = credits.balance.toLocaleString("sk-SK"); chip.setAttribute("aria-label", `Kredity: ${nKreditov(credits.balance)}. Otvoriť obchod.`); }
+  }
+  $$("#main .coins-n").forEach((n) => (n.textContent = creditsOn() ? credits.balance.toLocaleString("sk-SK") : ""));
+}
+function applyCredits(data) {
+  if (!data || data.error) return;
+  credits = { ...(credits && !credits.missing ? credits : {}), ...data };
+  if (data.inventory) syncInventory();
+  updateCoins();
+  if ($("#shopDlg").open) paintShop();
+}
+// čo mám kúpené (databáza) ↔ kde to stojí (moje dáta)
+function syncInventory() {
+  const inv = credits.inventory || [], ids = new Set(inv.map((i) => String(i.id)));
+  const before = JSON.stringify(decorList());
+  state.decor = decorList().filter((d) => ids.has(String(d.id)));
+  inv.forEach((i) => { if (!decorById(i.id)) state.decor.push({ id: i.id, item: i.item, zone: null }); });
+  if (JSON.stringify(state.decor) !== before) { save(); if (route() === "kniznica" && state.settings.onboarded) renderLibrary(); }
+}
+let creditToastAt = 0;
+function creditToast(msg) {
+  const wait = Math.max(0, creditToastAt - Date.now());
+  creditToastAt = Date.now() + wait + 3400;
+  setTimeout(() => toast(msg), wait + ($("#toast").classList.contains("show") && !wait ? 3300 : 0));
+}
+function coinPop(n) {
+  if (!n) return;
+  const chip = $("#coinChip"); if (!chip || chip.hidden) return;
+  const el = document.createElement("span");
+  el.className = "coin-pop" + (n < 0 ? " neg" : ""); el.textContent = (n > 0 ? "+" : "") + n.toLocaleString("sk-SK");
+  el.setAttribute("aria-hidden", "true");
+  chip.appendChild(el); setTimeout(() => el.remove(), 1700);
+  chip.classList.remove("bump"); void chip.offsetWidth; chip.classList.add("bump");
+}
+let limitToldOn = "";
+function celebrateCredits(gained, bonuses, data) {
+  const total = gained + bonuses.reduce((s, x) => s + (x.amount || 0), 0);
+  coinPop(total);
+  for (const x of bonuses) {
+    if (x.kind === "finish") creditToast(`Dočítaná kniha: +${nKreditov(x.amount)}.`);
+    else if (x.kind === "streak" && x.amount) creditToast(`Séria ${nDni(x.days)}: +${nKreditov(x.amount)}!`);
+  }
+  if (data.pending > 0 && data.today >= 300 && limitToldOn !== today()) {
+    limitToldOn = today();
+    creditToast(`Dnešný limit 300 kreditov za strany je plný. Zvyšných ${data.pending.toLocaleString("sk-SK")} sa pripíše v ďalších dňoch.`);
+  }
+}
+async function creditProgress(b, page, finish) {
+  if (!creditsOn()) return;
+  try {
+    const key = creditKey(b);
+    let { data, error } = await sb.rpc("credit_progress", { p_key: key, p_total: b.pages || 0, p_page: Math.round(page || 0) });
+    if (error) throw error;
+    if (data.error) return;
+    const gained = data.gained || 0; let bon = data.bonuses || [];
+    if (finish) {
+      const r = await sb.rpc("credit_finish", { p_key: key });
+      if (r.error) throw r.error;
+      if (!r.data.error) { data = r.data; bon = bon.concat(r.data.bonuses || []); }
+    }
+    applyCredits(data);
+    celebrateCredits(gained, bon, data);
+  } catch (e) { console.warn("Kredity sa nepripísali", e); }
+}
+// dni doterajšej série (bez dneška), aby séria pre kredity pokračovala
+function currentRunDays() {
+  const st = streaks(), out = [];
+  let d = addDays(today(), -1);
+  for (let i = 0; i < 366; i++) { if (st.ok(d)) out.push(d); else if (!st.jokerDays.has(d)) break; d = addDays(d, -1); }
+  return out;
+}
+let creditsLoading = false;
+async function loadCredits() {
+  if (store !== CloudStore || !user || creditsLoading) return;
+  creditsLoading = true;
+  try {
+    const { data, error } = await sb.rpc("credit_state");
+    if (error) { if (fnMissing(error)) { credits = { missing: true }; if (route() === "kniznica" && state.settings.onboarded) renderLibrary(); } else console.warn("Kredity", error); return; }
+    if (data.error) return;
+    const first = !credits || credits.missing;
+    credits = data; syncInventory(); updateCoins();
+    if ($("#shopDlg").open) paintShop();
+    if (data.gained > 0) { coinPop(data.gained); creditToast(`Pripísané strany zo včera: +${nKreditov(data.gained)}.`); }
+    if (!data.starter) {
+      const read = state.books.filter((b) => b.shelf === "read").length;
+      const r = await sb.rpc("credit_starter", { p_read: read, p_days: currentRunDays() });
+      if (!r.error && !r.data.error) {
+        applyCredits(r.data);
+        coinPop(r.data.gained);
+        creditToast(r.data.gained ? `Kredity sú zapnuté! Štartovací balík za ${nKnih(Math.min(read, 50))}: +${nKreditov(r.data.gained)}.` : "Kredity sú zapnuté! Za každú prečítanú stranu dostaneš 1 kredit.");
+      }
+    }
+    if (first && route() === "kniznica" && state.settings.onboarded) renderLibrary();
+  } catch (e) { console.warn("Kredity", e); }
+  finally { creditsLoading = false; }
+}
+
+/* obchod */
+const shopPrice = (id) => { const s = (credits && credits.shop || []).find((x) => x.id === id); return s ? s.price : DECOR[id].p; };
+function openShop() {
+  const d = $("#shopDlg");
+  paintShop(); d.showModal();
+  if (store === CloudStore && user) loadCredits();
+}
+function paintShop() {
+  const d = $("#shopDlg"), on = creditsOn(), bal = on ? credits.balance : 0;
+  const owned = {}; decorList().forEach((x) => (owned[x.item] = (owned[x.item] || 0) + 1));
+  const stored = decorList().filter((x) => !x.zone && DECOR[x.item]);
+  const items = Object.keys(DECOR).filter((id) => !on || !credits.shop || credits.shop.some((s) => s.id === id));
+  const focusId = document.activeElement && d.contains(document.activeElement) ? document.activeElement.dataset.buy : null;
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2 id="shopTitle">Obchod s dekoráciami</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body">
+      <div class="shop-bal">${on ? `<span class="coin big" aria-hidden="true"></span><div><b>${nKreditov(bal)}</b><small>${credits.pending ? `+ ${credits.pending.toLocaleString("sk-SK")} čaká na ďalšie dni · ` : ""}dnes za strany ${credits.today || 0} z 300</small></div>` : `<div>${creditsNote().replace(/<\/?p[^>]*>/g, "")}</div>`}</div>
+      <details class="shop-how"><summary>Ako získať kredity</summary>
+        <ul>
+          <li>1 prečítaná strana = 1 kredit (najviac 300 za deň, zvyšok sa pripíše v ďalších dňoch).</li>
+          <li>Dočítaná kniha: 50 kreditov + 1 za každých 10 strán, najviac 100.</li>
+          <li>Séria čítania: 5 dní 25 · 7 dní 50 · 10 dní 75 · 20 dní 150 · 30 dní 250 · 60 dní 500 · 90 dní 750 · 100 dní 1 000 · 150 dní 1 500 · 200 dní 2 000 · 250 dní 2 500 · 365 dní 5 000.</li>
+          <li>Strany, ktoré vrátiš späť a znova pridáš, sa nepočítajú dvakrát. Preklep v ten istý deň sa dá opraviť.</li>
+          <li>Skrinky a ich drevo či farba sú zadarmo.</li>
+        </ul>
+      </details>
+      ${stored.length ? `<section class="shop-store"><h3>V sklade</h3><div class="store-row">${stored.map((x) => `
+        <div class="store-item"><img src="${decorImg(x.item)}" alt=""><span>${esc(DECOR[x.item].n)}</span><button type="button" class="btn small ghost" data-place="${x.id}">Postaviť do knižnice</button></div>`).join("")}</div></section>` : ""}
+      ${DECOR_CATS.map((cat) => {
+        const list = items.filter((id) => DECOR[id].c === cat).sort((a, b) => shopPrice(a) - shopPrice(b));
+        if (!list.length) return "";
+        return `<section class="shop-cat"><h3>${cat}</h3><div class="shop-grid">${list.map((id) => {
+          const pr = shopPrice(id), lack = pr - bal;
+          return `<article class="shop-item">
+            <div class="shop-img${DECOR[id].top ? " wide" : ""}"><img src="${decorImg(id)}" alt="" loading="lazy"></div>
+            <h4>${esc(DECOR[id].n)}</h4>
+            <p class="price"><span class="coin" aria-hidden="true"></span>${pr.toLocaleString("sk-SK")}<span class="sr"> kreditov</span>${owned[id] ? `<small>máš ${owned[id]}</small>` : ""}</p>
+            <button type="button" class="btn small" data-buy="${id}" ${!on || lack > 0 ? "disabled" : ""} ${on ? `aria-label="${lack > 0 ? `${esc(DECOR[id].n)}: chýba ${nKreditov(lack)}` : `Kúpiť ${esc(DECOR[id].n)} za ${nKreditov(pr)}`}"` : ""}>${!on ? "Kúpiť" : lack > 0 ? `Chýba ${lack.toLocaleString("sk-SK")}` : "Kúpiť"}</button>
+          </article>`;
+        }).join("")}</div></section>`;
+      }).join("")}
+      <p class="hint">Dekorácie sú fotorealistické 3D skeny z Poly Haven (CC0).</p>
+    </div>`;
+  if (focusId) { const b = $(`[data-buy="${focusId}"]`, d); b && b.focus(); }
+}
+async function buyItem(id, btn) {
+  if (!creditsOn() || !DECOR[id]) return;
+  if (btn.dataset.confirm !== "1") {
+    $$("[data-confirm]", $("#shopDlg")).forEach((b) => { b.dataset.confirm = ""; b.textContent = "Kúpiť"; });
+    btn.dataset.confirm = "1"; btn.textContent = `Kúpiť za ${shopPrice(id).toLocaleString("sk-SK")}?`;
+    return;
+  }
+  btn.disabled = true; btn.textContent = "Kupujem…";
+  try {
+    const { data, error } = await sb.rpc("buy_item", { p_item: id });
+    if (error) throw error;
+    if (data.error) { toast(data.error === "not_enough" ? "Na túto dekoráciu ešte nemáš dosť kreditov." : "Túto dekoráciu sa nepodarilo kúpiť."); applyCredits({ balance: data.balance ?? credits.balance }); return; }
+    const it = DECOR[id], x = { id: data.inventory_id, item: id, zone: null, pos: 1e9 };
+    if (it.top) x.zone = allZones().find((z) => !decorList().some((o) => o.zone === z && DECOR[o.item] && DECOR[o.item].top)) || null;
+    else x.zone = "reading";
+    decorList().push(x);
+    credits.inventory = [...(credits.inventory || []), { id: data.inventory_id, item: id }];
+    save();
+    applyCredits(data); coinPop(-shopPrice(id));
+    if (route() === "kniznica") renderLibrary();
+    toast(x.zone ? `${it.n} stojí v knižnici na polici ${zoneName(x.zone)}. Presunúť sa dá ťahaním.` : `${it.n} je v sklade.`);
+  } catch (e) { console.error(e); toast("Nákup sa nepodaril. Skontroluj internet."); paintShop(); }
+}
 
 function renderStats() {
   const years = new Set([new Date().getFullYear()]);
@@ -1291,7 +1644,7 @@ async function loadInbox(announce) {
 }
 addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  loadInbox(true); loadFriends(true);
+  loadInbox(true); loadFriends(true); loadCredits();
   if (typeof loadChats === "function" && chatState !== "off") { loadChats(!chatWith); if (chatWith) refreshChat(); }
 });
 function inboxHTML() {
@@ -1857,6 +2210,7 @@ function openProgress(id) {
     logDay(b, p, prevP);
     save(); d.close();
     if (b.pages && p >= b.pages) { finishBook(b.id); return; }
+    creditProgress(b, p);
     render(); if ($("#bookDlg").open && openId === b.id) openBook(b.id);
     const st = streaks(), m = checkMilestones();
     if (m) { ZScenes.celebrate(state.settings.genre); toast(`Nový odznak: ${MS_NAMES[m]}! ${nDni(m)} čítania v rade.`); }
@@ -2016,11 +2370,18 @@ document.addEventListener("click", async (e) => {
     toast(`„${b.title}“ odstránená.`, { label: "Späť", fn: () => { state.books.splice(i, 0, b); save(); render(); } });
   }
   else if (ds.act === "add") openAdd();
+  else if (ds.act === "shop") openShop();
+  else if (ds.act === "case-new") openCaseEdit("new");
+  else if (ds.caseEdit) openCaseEdit(ds.caseEdit);
+  else if (ds.deco) openDeco(ds.deco);
+  else if (ds.buy) buyItem(ds.buy, t);
+  else if (ds.place) { const x = decorById(ds.place); if (x) { x.zone = "reading"; x.pos = 1e9; save(); paintShop(); if (route() === "kniznica") renderLibrary(); toast(`${DECOR[x.item].n} stojí na polici ${SHELVES.reading}.`); } }
   else if (ds.act === "goal") { openSettings(); setTimeout(() => $("#goalIn").focus(), 50); }
   else if (ds.genre && t.closest("#onb")) { state.settings.genre = ds.genre; applyTheme(); $$("#onb .theme-card").forEach((c) => c.setAttribute("aria-pressed", String(c === t))); }
 });
 $("#addBtn").onclick = () => openAdd();
 $("#settingsBtn").onclick = openSettings;
+$("#coinChip").onclick = (e) => { e.preventDefault(); openShop(); };
 // close dialogs by clicking the backdrop
 $$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 $("#chatDlg").addEventListener("close", () => { chatWith = null; clearInterval(chatPoll); if (route() === "priatelky") refreshFriendCards(); });
@@ -2084,6 +2445,7 @@ async function startCloud(local) {
   applyTheme(); render();
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });
+  loadCredits();
 }
 function setNewPassword() {
   const d = $("#miniDlg");
