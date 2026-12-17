@@ -19,7 +19,7 @@ const nKnih = (n) => `${n} ${plural(n, "kniha", "knihy", "kníh")}`;
 const nDni = (n) => `${n} ${plural(n, "deň", "dni", "dní")}`;
 const nStran = (n) => `${n.toLocaleString("sk-SK")} ${plural(n, "strana", "strany", "strán")}`;
 const MONTHS = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
-const SHELVES = { reading: "Čítam", want: "Chcem si prečítať", read: "Prečítané" };
+const SHELVES = { reading: "Čítam", want: "Chcem si prečítať", read: "Prečítané", dnf: "Možno niekedy" };
 const RATING_WORDS = ["", "Nič moc", "Dalo sa", "Dobrá", "Veľmi dobrá", "Srdcovka!"];
 const GENRES = {
   neutral: { name: "Neutrálna", sub: "Pokojná knižnica" },
@@ -227,6 +227,7 @@ function addBook(r, shelf) {
 
 function setShelf(b, shelf) {
   const prev = b.shelf, prevPage = b.currentPage || 0;
+  if (prev === "dnf" && shelf !== "dnf") delete b.dnf;
   b.shelf = shelf;
   if (shelf === "reading" && !b.startDate) b.startDate = today();
   if (shelf === "read") {
@@ -533,13 +534,13 @@ function paintSpines() {
 }
 
 function renderLibrary() {
-  const counts = { reading: 0, want: 0, read: 0 };
-  state.books.forEach((b) => counts[b.shelf]++);
+  const counts = { reading: 0, want: 0, read: 0, dnf: 0 };
+  state.books.forEach((b) => counts[b.shelf] !== undefined && counts[b.shelf]++);
   const f = libFilter.toLowerCase();
   const all = libShelf === "all";
   const zones = all ? SHELF_ORDER : [libShelf];
   const showDecor = !f && all;
-  const tabs = [["all", "Celá knižnica", state.books.length], ...SHELF_ORDER.map((k) => [k, SHELVES[k], counts[k]])];
+  const tabs = [["all", "Celá knižnica", state.books.length - counts.dnf], ...SHELF_ORDER.map((k) => [k, SHELVES[k], counts[k]])];
   const sorter = LIB_SORTERS[libSort] || LIB_SORTERS.manual;
   const filt = (list) => (f ? list.filter((b) => (b.title + " " + b.authors.join(" ")).toLowerCase().includes(f)) : list);
   const empty = f ? "Nič som tu nenašla" : "Prázdna polica – pretiahni sem knihu";
@@ -685,6 +686,9 @@ function commitMove(id, zoneEl, fromZone) {
 
   function place(x, y) {
     const hit = document.elementFromPoint(x, y);
+    const overBox = !!(hit && hit.closest(".dnf-box")) && drag.el.dataset.id[0] !== "d";
+    $$(".dnf-box").forEach((bx) => bx.classList.toggle("drop", overBox));
+    if (overBox) return;
     const zone = hit && hit.closest(".books");
     if (!zone) return;
     const items = $$(".sb", zone).filter((e) => e !== drag.el);
@@ -710,11 +714,20 @@ function commitMove(id, zoneEl, fromZone) {
     const { el, ghost } = drag;
     const r = el.getBoundingClientRect();
     document.body.classList.remove("dragging");
+    $$(".dnf-box.drop").forEach((bx) => bx.classList.remove("drop"));
     const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
     if (reduceMotion()) done();
     else {
       const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 160, easing: "ease-out" });
       a.onfinish = done;
+    }
+    const hitBox = !cancel && el.dataset.id[0] !== "d" && document.elementFromPoint(drag.x, drag.y);
+    if (hitBox && hitBox.closest(".dnf-box")) {
+      const id = el.dataset.id, gr = ghost.getBoundingClientRect();
+      ghost.remove(); drag = null;
+      swallowClick = true; setTimeout(() => (swallowClick = false), 50);
+      tossToBox(id, { from: gr });
+      return;
     }
     const moved = !cancel;
     const id = el.dataset.id, zone = el.parentElement, fromZone = drag.zone.dataset.zone;
@@ -833,6 +846,7 @@ function zoneHTML(z, list, empty, showDecor) {
   let html = "", j = 0;
   list.forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) html += decoHTML(flow[j++]); html += shelfBook(b); });
   while (j < flow.length) html += decoHTML(flow[j++]);
+  if (showDecor && z === "read") html += dnfBoxHTML();
   const top = decos.filter((d) => DECOR[d.item].top).slice(0, 1).map((d) => `<button type="button" class="deco-lights" data-deco="${d.id}" aria-label="${esc(DECOR[d.item].n)} – dekorácia, otvoriť možnosti"><img src="${decorImg(d.item)}" alt="" draggable="false"></button>`).join("");
   return `<div class="books" data-zone="${z}" data-empty="${esc(empty)}">${top}${html}</div>`;
 }
@@ -848,6 +862,135 @@ function syncDecor(zoneEl) {
     if (el.classList.contains("deco")) { const d = decorById(el.dataset.deco); if (d) { d.zone = zoneEl.dataset.zone; d.pos = n; } }
     else n++;
   });
+}
+
+/* ---------- nedočítané knihy: krabica „Možno niekedy“ ---------- */
+// krabica: Poly Haven „wooden_crate_02“ (CC0), vyrenderovaná s otvoreným vekom v dvoch vrstvách (zadok + predná stena), knihy stoja medzi nimi
+const dnfBooks = () => state.books.filter((b) => b.shelf === "dnf").sort((a, z) => ((z.dnf && z.dnf.ts) || 0) - ((a.dnf && a.dnf.ts) || 0));
+const dnfBack = (b) => (b.dnf && SHELF_ORDER.includes(b.dnf.prev) && b.dnf.prev !== "read" ? b.dnf.prev : "reading");
+function dnfLine(b) {
+  const x = b.dnf || {};
+  const when = x.at ? `Odložená ${fmtD(x.at)}` : "Odložená";
+  const where = x.page ? `, na strane ${x.page}${b.pages ? ` z ${b.pages}` : ""}.` : ".";
+  return when + where;
+}
+function dnfBoxHTML() {
+  const list = dnfBooks();
+  const shown = list.slice(0, 9);
+  const spines = shown.map((b, i) => {
+    const [bg, ink] = spineColors(b);
+    const w = Math.round(Math.max(11, Math.min(20, 7 + (b.pages || 260) / 40)));
+    const h = 80 + (hueOf(b.id) % 21);
+    const tilt = ((hueOf(b.title + "t") % 13) - 6) + (i === shown.length - 1 && shown.length > 2 ? 9 : 0);
+    return `<i class="bx-sp" data-id="${b.id}" style="--c:${bg};--ink:${ink};--bw:${w};--bh:${h};--rot:${tilt}deg"></i>`;
+  }).join("");
+  const n = list.length;
+  const label = `Krabica Možno niekedy – ${n ? nKnih(n) : "zatiaľ prázdna"}. Otvoriť.`;
+  return `<button type="button" class="dnf-box" data-act="dnfbox" aria-label="${label}" title="Možno niekedy">
+    <span class="bx">
+      <img class="bx-back" src="img/dekor/krabica-zadok.webp?v=1" alt="" draggable="false">
+      <span class="bx-books">${spines}</span>
+      <img class="bx-front" src="img/dekor/krabica-predok.webp?v=1" alt="" draggable="false">
+      <span class="bx-tag"><span>Možno niekedy</span>${n ? `<small>${n}</small>` : ""}</span>
+    </span>
+  </button>`;
+}
+function setDnf(b) {
+  const snap = JSON.stringify(b);
+  const prev = b.shelf;
+  b.dnf = { at: today(), ts: Date.now(), page: b.currentPage || 0, prev, caseId: b.caseId || "" };
+  delete b.caseId;
+  b.shelf = "dnf"; b.endDate = "";
+  save();
+  return () => { Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, JSON.parse(snap)); save(); render(); };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function tossToBox(id, opt = {}) {
+  const b = book(id); if (!b || b.shelf === "dnf") return;
+  const dlg = $("#bookDlg"); if (dlg.open) dlg.close();
+  const calm = reduceMotion();
+  if (route() !== "kniznica" || libShelf !== "all" || libFilter) {
+    libShelf = "all"; libFilter = "";
+    if (route() !== "kniznica") { location.hash = "#kniznica"; await sleep(calm ? 30 : 380); } else renderLibrary();
+  }
+  let el = $(`.sb[data-id="${id}"]`), box = $(".dnf-box");
+  let from = opt.from;
+  if (!calm && box && (el || from)) {
+    let ghost;
+    if (!from) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" }); await sleep(380);
+      // 1. kniha sa vysunie z police a nakloní
+      const body = $(".sb-body", el);
+      await body.animate([{ transform: "none" }, { transform: "translateY(-22px)", offset: 0.45 }, { transform: "translate(6px,-30px) rotate(-11deg)" }],
+        { duration: 520, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" }).finished;
+      from = body.getBoundingClientRect();
+      ghost = body.cloneNode(true);
+      el.classList.add("sb-gone");
+    } else {
+      ghost = $(`.sb[data-id="${id}"] .sb-body`)?.cloneNode(true) || document.createElement("span");
+      if (el) el.classList.add("sb-gone");
+    }
+    ghost.classList.add("bx-fly");
+    ghost.style.cssText += `;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transform:rotate(-11deg)`;
+    $("#main").appendChild(ghost);
+    // 2. ak je krabica mimo obrazovky, posunieme sa k nej (kniha je „fixed“, letí s nami)
+    const r0 = box.getBoundingClientRect();
+    if (r0.top < 60 || r0.bottom > innerHeight - 20) { box.scrollIntoView({ block: "center", behavior: "smooth" }); await sleep(560); }
+    // 3. oblúk nad krabicu a pád dovnútra
+    const br = $(".bx-books", box).getBoundingClientRect();
+    const sy = (br.height * 0.85) / from.height, sx = Math.max(sy * 0.8, Math.min(sy, 16 / from.width));
+    const dx = br.left + br.width / 2 - (from.left + from.width / 2);
+    const dy = br.top - (from.top + from.height / 2);
+    const up = Math.min(dy, 0) - 110;
+    await ghost.animate([
+      { transform: "translate(0,0) rotate(-11deg) scale(1)" },
+      { transform: `translate(${dx * 0.55}px,${up}px) rotate(-75deg) scale(${(1 + sx) / 2},${(1 + sy) / 2})`, offset: 0.5 },
+      { transform: `translate(${dx}px,${dy}px) rotate(-3deg) scale(${sx},${sy})`, opacity: 1, offset: 0.9 },
+      { transform: `translate(${dx}px,${dy + br.height * 0.3}px) rotate(-2deg) scale(${sx},${sy})`, opacity: 0 },
+    ], { duration: 780, easing: "cubic-bezier(.45,.05,.55,.95)", fill: "forwards" }).finished;
+    ghost.remove();
+  }
+  const undo = setDnf(b);
+  if (route() === "kniznica") renderLibrary(); else render();
+  const sp = $(`.dnf-box .bx-sp[data-id="${id}"]`);
+  if (sp && !calm) {
+    sp.animate([{ transform: "translateY(-120%) rotate(-4deg)", opacity: 0.6 }, { transform: "translateY(4%) rotate(var(--rot))", opacity: 1, offset: 0.7 }, { transform: "rotate(var(--rot))" }],
+      { duration: 420, easing: "cubic-bezier(.5,0,.75,0)" });
+    setTimeout(() => $(".dnf-box .bx")?.animate([{ transform: "none" }, { transform: "translateY(2px) scaleY(.985)" }, { transform: "rotate(-.6deg)" }, { transform: "rotate(.4deg)" }, { transform: "none" }], { duration: 380, easing: "ease-out" }), 300);
+  }
+  toast(`„${b.title}“ je v krabici Možno niekedy. Kredity za prečítané strany ti ostávajú.`, { label: "Späť", fn: undo });
+}
+function returnFromBox(id) {
+  const b = book(id); if (!b || b.shelf !== "dnf") return;
+  const x = b.dnf || {}, to = dnfBack(b);
+  setShelf(b, to);
+  if (x.caseId && caseById(x.caseId)) b.caseId = x.caseId;
+  delete b.order; save();
+  ["#bookDlg", "#miniDlg"].forEach((s) => $(s).open && $(s).close());
+  libShelf = "all"; libFilter = "";
+  if (route() !== "kniznica") location.hash = "#kniznica"; else renderLibrary();
+  setTimeout(() => {
+    const el = $(`.sb[data-id="${id}"]`); if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
+    if (!reduceMotion()) el.animate([{ transform: "translateY(-40px) scale(.7)", opacity: 0 }, { transform: "translateY(6px)", opacity: 1, offset: 0.7 }, { transform: "none" }], { duration: 520, delay: 250, easing: "ease-out", fill: "backwards" });
+    el.focus({ preventScroll: true });
+  }, route() === "kniznica" ? 0 : 400);
+  toast(`„${b.title}“ je späť na polici ${SHELVES[to]}.`);
+}
+function openDnfBox() {
+  const d = $("#miniDlg"), list = dnfBooks();
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>Možno niekedy</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body">
+      ${list.length ? `<p class="muted" style="margin-bottom:12px">Knihy, ktoré si odložila. Hocikedy sa k nim môžeš vrátiť – postavia sa späť na policu a pokračuješ tam, kde si skončila.</p>
+      <ul class="dnf-list">${list.map((b) => `<li>
+        <button type="button" class="dnf-cov" data-open="${b.id}" aria-label="Otvoriť ${esc(b.title)}">${coverHTML(b)}</button>
+        <div class="dnf-info"><b>${esc(b.title)}</b><span class="muted">${esc(b.authors.join(", "))}</span><span class="hint">${dnfLine(b)}${b.pages && b.dnf && b.dnf.page ? ` (${Math.round((b.dnf.page / b.pages) * 100)} %)` : ""}</span>
+          <button type="button" class="btn small" data-undnf="${b.id}">Vrátiť na policu</button></div>
+      </li>`).join("")}</ul>`
+      : `<div class="empty" style="padding:18px 6px"><h3>Krabica je prázdna</h3><p>Keď ťa kniha nebaví, v jej detaile ťukni na „Nedočítam“ alebo ju sem potiahni z police. Kredity za prečítané strany ti ostanú.</p></div>`}
+    </div>`;
+  if (!d.open) d.showModal();
 }
 
 /* skrinky: pridať, premenovať, drevo, odstrániť */
@@ -1414,7 +1557,13 @@ function detailHTML(b) {
         ${b.shelf === "reading" ? `<div class="block">
           <h3>Pokrok</h3>
           ${b.pages ? `<div class="bar"><i style="width:${p}%"></i></div><div class="prog-label"><span>Strana ${b.currentPage || 0} z ${b.pages}</span><b>${p} %</b></div>` : ""}
-          <div class="row" style="margin-top:10px"><button class="btn" data-progress="${b.id}">Zapísať pokrok</button><button class="btn ghost" data-finish="${b.id}">Dočítala som</button></div>
+          <div class="row" style="margin-top:10px"><button class="btn" data-progress="${b.id}">Zapísať pokrok</button><button class="btn ghost" data-finish="${b.id}">Dočítala som</button><button class="btn quiet" data-dnf="${b.id}">Nedočítam</button></div>
+        </div>` : ""}
+        ${b.shelf === "want" ? `<div class="block row"><button class="btn quiet small" data-dnf="${b.id}">Odložiť do krabice Možno niekedy</button></div>` : ""}
+        ${b.shelf === "dnf" ? `<div class="block dnf-note">
+          <h3>Odložená v krabici Možno niekedy</h3>
+          <p class="muted">${dnfLine(b)} Strany, ktoré si prečítala, ti ostávajú v štatistikách aj v kredite.</p>
+          <div class="row" style="margin-top:10px"><button class="btn" data-undnf="${b.id}">Vrátiť na policu ${SHELVES[dnfBack(b)]}</button></div>
         </div>` : ""}
 
         <div class="block grid2">
@@ -2358,6 +2507,9 @@ document.addEventListener("click", async (e) => {
   else if (ds.friendCancel) cancelFriend(ds.friendCancel);
   else if (ds.progress) openProgress(ds.progress);
   else if (ds.finish) finishBook(ds.finish);
+  else if (ds.dnf) tossToBox(ds.dnf);
+  else if (ds.undnf) returnFromBox(ds.undnf);
+  else if (ds.act === "dnfbox") openDnfBox();
   else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
   else if (ds.shelftab) { libShelf = ds.shelftab; renderLibrary(); $(`[data-shelftab="${libShelf}"]`).focus(); }
   else if (ds.shelf && t.tagName === "A") { libShelf = ds.shelf; }
