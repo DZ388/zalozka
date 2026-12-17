@@ -39,7 +39,12 @@ V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kama
 - Pri odporúčaní knihy sa priateľky ukážu ako tlačidlá s menom.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `priatelia.sql` **→ Run**.
 
+## Chat s priateľkami
+Na karte priateľky je tlačidlo **Napísať** (alebo **Chat** s počtom nových správ). Správy prichádzajú naživo, nové správy ukazuje číslo pri Priateľkách a krátke upozornenie. Písať sa dá len prijatým priateľkám a správy vidíte len vy dve.
+- Raz treba zapnúť v Supabase (až po `priatelia.sql`): **SQL Editor → New query →** vlož celý obsah súboru `chat.sql` **→ Run**.
+
 ## Súbory
+- `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
 - `index.html` – kostra stránky

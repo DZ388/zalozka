@@ -1289,7 +1289,11 @@ async function loadInbox(announce) {
     }
   } catch (e) { console.warn("Odporúčania sa nenačítali", e); }
 }
-addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { loadInbox(true); loadFriends(true); } });
+addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  loadInbox(true); loadFriends(true);
+  if (typeof loadChats === "function" && chatState !== "off") { loadChats(!chatWith); if (chatWith) refreshChat(); }
+});
 function inboxHTML() {
   if (!inbox.length) return "";
   return `<section class="section" aria-labelledby="h-inbox">
@@ -1375,11 +1379,13 @@ async function loadFriends(announce) {
   }
 }
 function updateFriendsBadge() {
-  const n = incomingReq().length, a = $('.tabs a[data-route="priatelky"]'); if (!a) return;
+  const r = incomingReq().length, m = typeof unreadTotal === "function" ? unreadTotal() : 0, n = r + m;
+  const a = $('.tabs a[data-route="priatelky"]'); if (!a) return;
   let bd = a.querySelector(".tab-badge");
   if (!n) { if (bd) bd.remove(); a.removeAttribute("aria-description"); return; }
   if (!bd) { bd = document.createElement("i"); bd.className = "tab-badge"; bd.setAttribute("aria-hidden", "true"); a.appendChild(bd); }
-  bd.textContent = n; a.setAttribute("aria-description", `${n} ${plural(n, "nová žiadosť", "nové žiadosti", "nových žiadostí")}`);
+  bd.textContent = n > 99 ? "99+" : n;
+  a.setAttribute("aria-description", [r ? `${r} ${plural(r, "nová žiadosť", "nové žiadosti", "nových žiadostí")}` : "", m ? `${m} ${plural(m, "neprečítaná správa", "neprečítané správy", "neprečítaných správ")}` : ""].filter(Boolean).join(", "));
 }
 
 function requestsHTML() {
@@ -1430,6 +1436,7 @@ const nowReadingLine = (fb) => {
   return r.length ? `Číta: <b>${esc(r[0].title)}</b>${r[0].pages ? ` · ${pct(r[0])} %` : ""}${r.length > 1 ? ` a ešte ${r.length - 1}` : ""}` : `<span class="muted">Práve nič nečíta.</span>`;
 };
 
+const byLastChat = (a, b) => ((chats[b.friend] && chats[b.friend].last_at) || "").localeCompare((chats[a.friend] && chats[a.friend].last_at) || "");
 function renderFriends() {
   const s = state.settings;
   const main = $("#main");
@@ -1455,10 +1462,13 @@ function renderFriends() {
   ${friendsState === "ready" || friendsState === "loading" ? `
   <section class="section" aria-labelledby="h-flist">
     <div class="section-head"><h2 id="h-flist">Moje priateľky${acc.length ? ` (${acc.length})` : ""}</h2></div>
-    ${friendsState === "loading" ? `<p class="loading">Načítavam…</p>` : acc.length ? `<div class="friends-grid">${acc.map((f) => `<button class="card friend-card" data-friend-open="${f.id}">
+    ${chatState === "missing" && acc.length ? `<div class="card block chat-off"><h3>Chat ešte nie je zapnutý</h3><p>V Supabase otvor SQL Editor, vlož celý súbor <b>chat.sql</b> a stlač Run. Stačí raz, potom obnov stránku.</p></div>` : ""}
+    ${friendsState === "loading" ? `<p class="loading">Načítavam…</p>` : acc.length ? `<div class="friends-grid">${acc.sort(byLastChat).map((f) => `<article class="card friend-card">
       <span class="avatar" style="--h:${hueOf(f.email || f.name)}" aria-hidden="true">${esc(friendName(f).slice(0, 1).toUpperCase())}</span>
-      <span><b class="fname">${esc(friendName(f))}</b><span class="fnow" data-fnow="${f.friend}">${nowReadingLine(friendBooks[f.friend])}</span></span>
-    </button>`).join("")}</div>` : `<div class="empty"><h3>Zatiaľ tu nikto nie je</h3><p>Pridaj si prvú kamarátku podľa e-mailu.</p></div>`}
+      <div class="fbody"><h3 class="fname">${esc(friendName(f))}</h3><span class="fnow" data-fnow="${f.friend}">${nowReadingLine(friendBooks[f.friend])}</span>
+        ${chatState === "missing" ? "" : lastMsgLine(f)}
+        <div class="row factions">${chatState === "missing" ? "" : chatBtnHTML(f)}<button class="btn quiet small" data-friend-open="${f.id}">Jej knihy</button></div></div>
+    </article>`).join("")}</div>` : `<div class="empty"><h3>Zatiaľ tu nikto nie je</h3><p>Pridaj si prvú kamarátku podľa e-mailu.</p></div>`}
   </section>
   ${sent.length ? `<section class="section" aria-labelledby="h-fsent"><div class="section-head"><h2 id="h-fsent">Čaká na prijatie</h2></div>
     <ul class="sent-list">${sent.map((f) => `<li class="card"><span>${esc(f.name || f.email)}${f.name ? ` <span class="muted">· ${esc(f.email)}</span>` : ""}</span><button class="btn quiet small" data-friend-cancel="${f.id}">Zrušiť žiadosť</button></li>`).join("")}</ul></section>` : ""}
@@ -1494,6 +1504,7 @@ function renderFriends() {
   };
   const sw = $("#shareSw"); if (sw) sw.onchange = () => { s.shareFriends = sw.checked; save(); syncProfile(); toast(sw.checked ? "Priateľky uvidia, čo čítaš." : "Tvoje knihy sú teraz skryté pred priateľkami."); };
   if (friendsState === "off") loadFriends();
+  if (chatState === "off" || chatState === "error") loadChats();
   // načítať, čo práve čítajú
   acc.forEach(async (f) => {
     if (friendBooks[f.friend]) return;
@@ -1507,7 +1518,8 @@ async function cancelFriend(id) {
   try {
     const { error } = await sb.rpc("remove_friend", { request_id: f.id });
     if (error) throw error;
-    friendsList = friendsList.filter((x) => x !== f); delete friendBooks[f.friend];
+    friendsList = friendsList.filter((x) => x !== f); delete friendBooks[f.friend]; delete chats[f.friend];
+    if (chatWith === f.friend && $("#chatDlg").open) $("#chatDlg").close();
     toast(f.status === "accepted" ? `${friendName(f)} už nie je v tvojich priateľkách.` : "Žiadosť zrušená.");
   } catch (e) { console.error(e); toast("Nepodarilo sa spojiť so serverom. Skús znova."); }
   updateFriendsBadge(); render();
@@ -1547,13 +1559,267 @@ async function openFriend(id) {
       ${read.length ? `<div class="book-grid">${read.map(ftile).join("")}</div>` : `<p class="muted">Zatiaľ žiadne prečítané knihy.</p>`}`;
   }
   d.innerHTML = `${head}<div class="sheet-body">${body}
-    <div class="block row"><button class="btn quiet small" id="friendRemove">Odobrať z priateliek</button></div></div>`;
+    <div class="block row">${chatState === "missing" ? "" : `<button class="btn small" data-chat="${f.friend}">💬 Napísať správu</button>`}<button class="btn quiet small" id="friendRemove">Odobrať z priateliek</button></div></div>`;
   const rm = $("#friendRemove", d);
   rm.onclick = () => {
     if (rm.dataset.sure) { d.close(); cancelFriend(f.id); return; }
     rm.dataset.sure = "1"; rm.textContent = `Naozaj odobrať ${friendName(f)}?`; rm.classList.add("danger");
   };
   const el = $(`[data-fnow="${f.friend}"]`); if (el) el.innerHTML = nowReadingLine(fb);
+}
+
+/* ---------- chat s priateľkami (Supabase Realtime) ---------- */
+let chatState = "off";          // off | ready | missing (chýba chat.sql) | error
+let chats = {};                 // friend uuid -> { last_body, last_at, last_mine, unread }
+const chatMsgs = {};            // friend uuid -> { list: [...], more: bool }
+let chatWith = null;            // uuid priateľky, s ktorou je otvorený chat
+let chatChannel = null, chatLive = false, chatPoll = null, tempSeq = 0;
+const friendByUid = (u) => friendsList.find((f) => f.friend === u && f.status === "accepted");
+const unreadTotal = () => Object.entries(chats).reduce((s, [u, c]) => s + (friendByUid(u) || friendsState !== "ready" ? c.unread || 0 : 0), 0);
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("sk-SK", { hour: "2-digit", minute: "2-digit" });
+function fmtDay(iso) {
+  const d = ymd(new Date(iso)), t = today();
+  if (d === t) return "Dnes";
+  if (d === addDays(t, -1)) return "Včera";
+  return parseD(d).toLocaleDateString("sk-SK", { weekday: "long", day: "numeric", month: "long", ...(d.slice(0, 4) !== t.slice(0, 4) ? { year: "numeric" } : {}) });
+}
+function chatAgo(iso) {
+  if (!iso) return "";
+  const d = ymd(new Date(iso));
+  if (d === today()) return fmtTime(iso);
+  if (d === addDays(today(), -1)) return "včera";
+  return parseD(d).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" });
+}
+// text správy: escapovať a z webových adries spraviť odkazy
+function msgHTML(text) {
+  return String(text).split(/(https?:\/\/[^\s<>"']+)/g).map((p, i) => {
+    if (i % 2 === 0) return esc(p);
+    let url = p.replace(/[.,!?;:]+$/, "");
+    while (url.endsWith(")") && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) url = url.slice(0, -1).replace(/[.,!?;:]+$/, "");
+    const rest = p.slice(url.length);
+    return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>${esc(rest)}`;
+  }).join("");
+}
+function normMsg(m) {
+  return { id: Number(m.id), sender: String(m.sender), recipient: String(m.recipient), body: clip(m.body, 2000), created_at: m.created_at, read_at: m.read_at || null };
+}
+
+async function loadChats(announce) {
+  if (store !== CloudStore || !user || chatState === "missing") return;
+  try {
+    const { data, error } = await sb.rpc("my_chats");
+    if (error) throw error;
+    const before = JSON.stringify(chats), unreadBefore = unreadTotal();
+    chats = {};
+    (data || []).forEach((c) => (chats[c.friend] = { last_body: clip(c.last_body, 140), last_at: c.last_at, last_mine: !!c.last_mine, unread: Number(c.unread) || 0 }));
+    if (chatWith && chats[chatWith] && chats[chatWith].unread) markChatRead(chatWith);
+    const first = chatState !== "ready"; chatState = "ready";
+    if (first) startChatLive();
+    updateFriendsBadge();
+    const n = unreadTotal();
+    if (announce && n && n > unreadBefore) {
+      const from = Object.keys(chats).filter((u) => chats[u].unread);
+      const f = from.length === 1 && friendByUid(from[0]);
+      toast(f ? `${friendName(f)} ti napísala.` : `Máš ${n} ${plural(n, "neprečítanú správu", "neprečítané správy", "neprečítaných správ")}.`, f ? { label: "Otvoriť", fn: () => openChat(f.friend) } : { label: "Pozrieť", fn: () => (location.hash = "#priatelky") });
+    }
+    if ((first || JSON.stringify(chats) !== before) && route() === "priatelky" && state.settings.onboarded && !document.querySelector("#main :focus")) render();
+  } catch (e) {
+    chatState = sqlMissing(e) ? "missing" : "error";
+    console.warn("Chat sa nenačítal", e);
+    if (chatState === "missing" && route() === "priatelky") render();
+  }
+}
+
+function startChatLive() {
+  if (chatChannel || !sb || !user) return;
+  const t = { schema: "public", table: "messages" };
+  chatChannel = sb.channel(`chat-${user.id}`)
+    .on("postgres_changes", { event: "INSERT", ...t, filter: `recipient=eq.${user.id}` }, (p) => onChatMsg(p.new))
+    .on("postgres_changes", { event: "INSERT", ...t, filter: `sender=eq.${user.id}` }, (p) => onChatMsg(p.new))
+    .on("postgres_changes", { event: "UPDATE", ...t, filter: `sender=eq.${user.id}` }, (p) => onChatRead(p.new))
+    .subscribe((status) => {
+      const was = chatLive;
+      chatLive = status === "SUBSCRIBED";
+      if (chatLive && !was && chatState === "ready") { loadChats(); if (chatWith) refreshChat(); } // dobehnúť, čo prišlo počas výpadku
+    });
+}
+
+function onChatMsg(raw) {
+  if (!raw || !raw.id) return;
+  const m = normMsg(raw), mine = m.sender === user.id, other = mine ? m.recipient : m.sender;
+  const box = chatMsgs[other];
+  if (box) {
+    if (box.list.some((x) => x.id === m.id)) return;
+    // moja správa odoslaná z tohto zariadenia: nahradím dočasnú bublinu
+    const tmp = mine && box.list.find((x) => x.temp && x.body === m.body && !x.failed);
+    if (tmp) Object.assign(tmp, m, { temp: false }); else box.list.push(m);
+  }
+  const c = chats[other] || (chats[other] = { unread: 0 });
+  Object.assign(c, { last_body: clip(m.body, 140), last_at: m.created_at, last_mine: mine });
+  const seeing = chatWith === other && $("#chatDlg").open && document.visibilityState === "visible";
+  if (!mine && !seeing) {
+    c.unread = (c.unread || 0) + 1;
+    const f = friendByUid(other);
+    if (f || friendsState !== "ready") toast(`${f ? friendName(f) : "Kamarátka"}: ${clip(m.body, 60)}${m.body.length > 60 ? "…" : ""}`, { label: "Odpovedať", fn: () => openChat(other) });
+  }
+  if (seeing) { if (!mine) markChatRead(other); paintChat(true); }
+  updateFriendsBadge();
+  refreshFriendCards();
+}
+function onChatRead(raw) {
+  if (!raw || !raw.id) return;
+  const box = chatMsgs[String(raw.recipient)]; if (!box) return;
+  const m = box.list.find((x) => x.id === Number(raw.id)); if (!m) return;
+  m.read_at = raw.read_at || null;
+  if (chatWith === String(raw.recipient)) paintChat(false);
+}
+
+async function markChatRead(other) {
+  if (chats[other]) chats[other].unread = 0;
+  updateFriendsBadge(); refreshFriendCards();
+  try { await sb.rpc("mark_chat_read", { friend: other }); } catch (e) { console.warn(e); }
+}
+
+// prepíše len riadky s poslednou správou na kartách priateliek (bez prekreslenia stránky)
+function refreshFriendCards() {
+  if (route() !== "priatelky") return;
+  accepted().forEach((f) => {
+    const el = $(`[data-flast="${f.friend}"]`); if (el) el.outerHTML = lastMsgLine(f);
+    const b = $(`[data-chat="${f.friend}"]`); if (b) b.outerHTML = chatBtnHTML(f);
+  });
+}
+function lastMsgLine(f) {
+  const c = chats[f.friend];
+  if (!c || !c.last_at) return `<span class="flast muted" data-flast="${f.friend}">Zatiaľ ste si nenapísali.</span>`;
+  return `<span class="flast${c.unread ? " unread" : ""}" data-flast="${f.friend}">${c.last_mine ? "Ty: " : ""}${esc(c.last_body)} <span class="muted">· ${chatAgo(c.last_at)}</span></span>`;
+}
+function chatBtnHTML(f) {
+  const n = (chats[f.friend] && chats[f.friend].unread) || 0;
+  return `<button class="btn small" data-chat="${f.friend}"${n ? ` aria-label="Chat s ${esc(friendName(f))}, ${n} ${plural(n, "neprečítaná správa", "neprečítané správy", "neprečítaných správ")}"` : ""}>💬 ${n ? `Chat <i class="chat-count" aria-hidden="true">${n}</i>` : "Napísať"}</button>`;
+}
+
+async function fetchChat(other, beforeId) {
+  const { data, error } = await sb.rpc("chat_messages", { friend: other, before_id: beforeId || null, max_rows: 60 });
+  if (error) throw error;
+  return (data || []).map(normMsg);
+}
+async function refreshChat() {
+  const other = chatWith; if (!other) return;
+  try {
+    const fresh = await fetchChat(other);
+    const box = chatMsgs[other] || (chatMsgs[other] = { list: [], more: fresh.length >= 60 });
+    const pending = box.list.filter((x) => x.temp);
+    const older = box.list.filter((x) => !x.temp && fresh.length && x.id < fresh[0].id);
+    box.list = [...older, ...fresh, ...pending.filter((p) => !fresh.some((x) => x.sender === user.id && x.body === p.body))];
+    if (chatWith === other) { paintChat(true); if (fresh.some((x) => x.recipient === user.id && !x.read_at)) markChatRead(other); }
+  } catch (e) { console.warn(e); }
+}
+
+async function openChat(other) {
+  const f = friendByUid(other);
+  const d = $("#chatDlg");
+  if ($("#bookDlg").open) $("#bookDlg").close();
+  if (chatState === "missing") { toast("Chat ešte nie je zapnutý (chýba chat.sql v Supabase)."); return; }
+  chatWith = other;
+  const name = f ? friendName(f) : "Kamarátka";
+  d.innerHTML = `<header class="sheet-head chat-head">
+      <span class="avatar small" style="--h:${hueOf(f ? f.email || f.name : other)}" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</span>
+      <h2 id="chatTitle">${esc(name)}</h2>
+      <button type="button" class="icon-btn" id="chatClose" aria-label="Zavrieť chat">✕</button>
+    </header>
+    <div class="chat-list" id="chatList" role="log" aria-live="polite" aria-label="Správy s ${esc(name)}" tabindex="0"><p class="loading">Načítavam správy…</p></div>
+    <form class="chat-form" id="chatForm">
+      <label for="chatIn" class="sr">Správa pre ${esc(name)}</label>
+      <textarea id="chatIn" rows="1" maxlength="2000" placeholder="Napíš správu…" enterkeyhint="send" autocomplete="off"></textarea>
+      <button class="btn chat-send" id="chatSend" aria-label="Odoslať"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg></button>
+    </form>`;
+  if (!d.open) d.showModal();
+  $("#chatClose", d).onclick = () => d.close();
+  const inp = $("#chatIn", d), form = $("#chatForm", d);
+  const grow = () => { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; };
+  inp.oninput = grow;
+  inp.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); form.requestSubmit(); } };
+  form.onsubmit = (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) { inp.focus(); return; } inp.value = ""; grow(); sendChat(other, t); inp.focus(); };
+  inp.focus();
+  if (chatMsgs[other]) paintChat(true);
+  await refreshChat();
+  if (chatWith !== other) return;
+  if (!chatMsgs[other]) $("#chatList", d).innerHTML = `<p class="hint">Správy sa nepodarilo načítať. Skontroluj internet.</p>`;
+  clearInterval(chatPoll);
+  chatPoll = setInterval(() => { if (!chatLive && chatWith && document.visibilityState === "visible") refreshChat(); }, 15000);
+}
+
+function paintChat(toBottom) {
+  const list = $("#chatList"), box = chatMsgs[chatWith]; if (!list || !box) return;
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  const f = friendByUid(chatWith);
+  if (!box.list.length) {
+    list.innerHTML = `<div class="chat-empty"><p>Toto je začiatok vášho rozhovoru.</p><p class="muted">Napíš ${esc(f ? friendName(f) : "kamarátke")}, čo práve čítaš 📖</p></div>`;
+    return;
+  }
+  const lastMine = [...box.list].reverse().find((m) => m.sender === user.id && !m.temp);
+  let day = "", html = box.more ? `<button type="button" class="btn quiet small chat-more" id="chatMore">Staršie správy</button>` : "";
+  box.list.forEach((m, i) => {
+    const dd = ymd(new Date(m.created_at || Date.now()));
+    if (dd !== day) { day = dd; html += `<p class="chat-day"><span>${esc(fmtDay(m.created_at || new Date().toISOString()))}</span></p>`; }
+    const mine = m.sender === user.id, next = box.list[i + 1];
+    const tail = !next || next.sender !== m.sender || ymd(new Date(next.created_at || Date.now())) !== dd;
+    html += `<div class="msg ${mine ? "mine" : "theirs"}${tail ? " tail" : ""}${m.temp ? " sending" : ""}${m.failed ? " failed" : ""}">
+      <p class="bubble"><span class="sr">${mine ? "Ty" : esc(f ? friendName(f) : "Kamarátka")}: </span>${msgHTML(m.body)}<time datetime="${esc(m.created_at || "")}">${m.created_at ? fmtTime(m.created_at) : ""}</time></p>
+      ${m.failed ? `<button type="button" class="btn quiet small" data-chat-retry="${m.id}">Neodoslané. Skúsiť znova</button>` : ""}
+      ${m === lastMine && m.read_at ? `<span class="seen">Videné</span>` : ""}
+    </div>`;
+  });
+  list.innerHTML = html;
+  const more = $("#chatMore", list); if (more) more.onclick = loadOlderChat;
+  $$("[data-chat-retry]", list).forEach((b) => (b.onclick = () => {
+    const m = box.list.find((x) => String(x.id) === b.dataset.chatRetry); if (!m) return;
+    box.list = box.list.filter((x) => x !== m); sendChat(chatWith, m.body);
+  }));
+  if (toBottom || nearBottom) list.scrollTop = list.scrollHeight;
+}
+async function loadOlderChat() {
+  const other = chatWith, box = chatMsgs[other]; if (!box) return;
+  const first = box.list.find((x) => !x.temp); if (!first) return;
+  const list = $("#chatList"), h = list.scrollHeight;
+  try {
+    const older = await fetchChat(other, first.id);
+    box.more = older.length >= 60;
+    box.list = [...older, ...box.list];
+    if (chatWith !== other) return;
+    paintChat(false);
+    list.scrollTop = list.scrollHeight - h;
+  } catch (e) { toast("Staršie správy sa nepodarilo načítať."); }
+}
+
+async function sendChat(other, text) {
+  const box = chatMsgs[other] || (chatMsgs[other] = { list: [], more: false });
+  const tmp = { id: `t${++tempSeq}`, temp: true, sender: user.id, recipient: other, body: clip(text, 2000), created_at: new Date().toISOString() };
+  box.list.push(tmp);
+  if (chatWith === other) paintChat(true);
+  try {
+    const { data, error } = await sb.rpc("send_message", { to_user: other, msg: tmp.body });
+    if (error) throw error;
+    if (!data || data.error) {
+      const why = { not_friends: "Správu sa nepodarilo poslať, už nie ste priateľky.", too_fast: "Píšeš veľmi rýchlo, chvíľu počkaj.", too_long: "Správa je príliš dlhá." }[data && data.error];
+      toast(why || "Správu sa nepodarilo poslať.");
+      tmp.failed = true;
+    } else {
+      const m = normMsg(data);
+      if (tmp.temp) {
+        if (box.list.some((x) => x !== tmp && x.id === m.id)) box.list = box.list.filter((x) => x !== tmp); // už ju doručil Realtime
+        else Object.assign(tmp, m, { temp: false });
+      }
+      const c = chats[other] || (chats[other] = { unread: 0 });
+      Object.assign(c, { last_body: clip(m.body, 140), last_at: m.created_at, last_mine: true });
+      refreshFriendCards();
+    }
+  } catch (e) {
+    console.error(e);
+    tmp.failed = true;
+    if (sqlMissing(e)) { chatState = "missing"; toast("Chat ešte nie je zapnutý (chýba chat.sql v Supabase)."); }
+  }
+  if (chatWith === other) paintChat(true);
 }
 
 /* ---------- progress mini-dialog ---------- */
@@ -1734,6 +2000,7 @@ document.addEventListener("click", async (e) => {
   else if (ds.freqYes) answerFriend(ds.freqYes, true);
   else if (ds.freqNo) answerFriend(ds.freqNo, false);
   else if (ds.friendOpen) openFriend(ds.friendOpen);
+  else if (ds.chat) openChat(ds.chat);
   else if (ds.friendCancel) cancelFriend(ds.friendCancel);
   else if (ds.progress) openProgress(ds.progress);
   else if (ds.finish) finishBook(ds.finish);
@@ -1756,6 +2023,7 @@ $("#addBtn").onclick = () => openAdd();
 $("#settingsBtn").onclick = openSettings;
 // close dialogs by clicking the backdrop
 $$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+$("#chatDlg").addEventListener("close", () => { chatWith = null; clearInterval(chatPoll); if (route() === "priatelky") refreshFriendCards(); });
 // keyboard shortcut: "/" opens search
 addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("dialog[open]") && state.settings.onboarded) { e.preventDefault(); openAdd(); }
@@ -1815,7 +2083,7 @@ async function startCloud(local) {
   document.body.classList.add("cloud");
   applyTheme(); render();
   loadInbox(true);
-  loadFriends(true).then(syncProfile);
+  loadFriends(true).then(() => { syncProfile(); loadChats(true); });
 }
 function setNewPassword() {
   const d = $("#miniDlg");
