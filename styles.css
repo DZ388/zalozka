@@ -626,10 +626,13 @@ body.cloud .cloud-only{display:flex!important}
 .add-friend .search-row{margin-top:12px}
 .friends-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .avatar{--h:200;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,hsl(var(--h) 45% 38%),hsl(calc(var(--h) + 40) 55% 58%));color:#fff;font-weight:700;font-size:20px}
-.friend-card{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;display:flex;gap:14px;align-items:center;min-height:76px}
-.friend-card:hover{border-color:var(--accent)}
-.friend-card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.friend-card .fname{display:block;font-size:17px}
+.friend-card{display:flex;gap:14px;align-items:flex-start}
+.friend-card .fbody{min-width:0;flex:1}
+.friend-card .fname{display:block;font-size:17px;margin:0}
+.friend-card .flast{display:block;font-size:14px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friend-card .flast.unread{font-weight:700}
+.friend-card .factions{margin-top:10px;gap:8px;flex-wrap:wrap}
+.chat-count{display:inline-block;min-width:20px;height:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--accent-ink);color:var(--accent);font:700 12px/20px system-ui,sans-serif;font-style:normal;text-align:center;box-sizing:border-box}
 .friend-card .fnow{display:block;font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .friend-req{display:flex;gap:14px;align-items:flex-start}
 .friend-req h3{margin:0 0 2px;font-size:18px}
@@ -639,3 +642,39 @@ body.cloud .cloud-only{display:flex!important}
 .friend-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
 @media (max-width:560px){.friend-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .book-tile.static{cursor:default}
+
+/* ---------- chat ---------- */
+dialog.sheet.chat{width:min(560px,calc(100vw - 24px));height:min(86vh,780px);overflow:hidden;flex-direction:column}
+dialog.sheet.chat[open]{display:flex}
+.chat-head{justify-content:flex-start;padding-left:16px}
+.chat-head h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar.small{width:36px;height:36px;font-size:16px}
+.chat-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 8px;display:flex;flex-direction:column;gap:2px}
+.chat-list:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.chat-list>.loading,.chat-list>.hint{margin:auto}
+.chat-empty{margin:auto;text-align:center;padding:20px}
+.chat-empty p{margin:4px 0}
+.chat-more{align-self:center;margin-bottom:8px}
+.chat-day{text-align:center;margin:12px 0 6px;font-size:12.5px;color:var(--muted);font-weight:600}
+.chat-day span{background:var(--surface-2);padding:3px 10px;border-radius:999px}
+.msg{display:flex;flex-direction:column;max-width:80%}
+.msg.mine{align-self:flex-end;align-items:flex-end}
+.msg.theirs{align-self:flex-start;align-items:flex-start}
+.msg.tail{margin-bottom:6px}
+.bubble{margin:0;padding:8px 12px 6px;border-radius:18px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.msg.theirs .bubble{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.msg.mine .bubble{background:var(--accent);color:var(--accent-ink)}
+.msg.mine.tail .bubble{border-bottom-right-radius:6px}
+.msg.theirs.tail .bubble{border-bottom-left-radius:6px}
+.bubble a{color:inherit;text-decoration:underline}
+.bubble time{display:inline-block;margin-left:8px;font-size:11px;opacity:.75;vertical-align:baseline;float:right;margin-top:6px}
+.msg.sending .bubble{opacity:.6}
+.msg.failed .bubble{opacity:.6;outline:2px dashed var(--accent);outline-offset:2px}
+.msg .btn.small{margin-top:4px}
+.seen{font-size:12px;color:var(--muted);margin:2px 4px 0}
+.chat-form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:inherit}
+.chat-form textarea{flex:1;resize:none;min-height:44px;max-height:140px;padding:11px 14px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.35}
+.chat-form textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.chat-send{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+.chat-send svg{fill:currentColor}
+@media (max-width:560px){dialog.sheet.chat{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}}
