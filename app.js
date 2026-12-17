@@ -334,7 +334,7 @@ function streakCard(st) {
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
 /* ---------- router ---------- */
-const ROUTES = { domov: renderHome, kniznica: renderLibrary, statistiky: renderStats, citaty: renderQuotes };
+const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, citaty: renderQuotes };
 let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
 function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
 function render() {
@@ -397,6 +397,8 @@ function renderHome() {
   </section>
 
   ${streakCard(st)}
+
+  ${requestsHTML()}
 
   ${inboxHTML()}
 
@@ -1191,7 +1193,9 @@ function openRecommend(id) {
   const b = book(id); if (!b) return;
   const d = $("#miniDlg"), s = state.settings;
   const cloud = store === CloudStore;
-  const friends = Array.isArray(s.friends) ? s.friends : [];
+  const saved = Array.isArray(s.friends) ? s.friends : [];
+  const fromDb = accepted().map((f) => ({ email: (f.email || "").toLowerCase(), name: friendName(f) }));
+  const friends = [...fromDb, ...saved.filter((x) => !fromDb.some((f) => f.email === x.email))];
   const suggested = b.shelf === "read" && b.review ? b.review.slice(0, 300) : "";
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2>Odporučiť kamarátke</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
@@ -1254,7 +1258,7 @@ function openRecommend(id) {
       const { data, error } = await sb.rpc("send_recommendation", { to_email: email, from_name: from, book: bookPayload(b), note });
       if (error) throw error;
       if (data === "ok") {
-        if (!friends.some((f) => f.email === email)) { s.friends = [...friends, { email, name: ($("#recToName", d).value || "").trim() }]; save(); }
+        if (!friends.some((f) => f.email === email)) { s.friends = [...saved, { email, name: ($("#recToName", d).value || "").trim() }]; save(); }
         const name = picked ? picked.name : ($("#recToName", d).value || "").trim();
         d.close(); toast(`Odporúčanie poslané${name ? ` (${name})` : ""}.`); return;
       }
@@ -1285,7 +1289,7 @@ async function loadInbox(announce) {
     }
   } catch (e) { console.warn("Odporúčania sa nenačítali", e); }
 }
-addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadInbox(true); });
+addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { loadInbox(true); loadFriends(true); } });
 function inboxHTML() {
   if (!inbox.length) return "";
   return `<section class="section" aria-labelledby="h-inbox">
@@ -1331,6 +1335,225 @@ function showIncomingRec() {
   else { $("#recWant", d).onclick = () => { d.close(); acceptRec(rb, "want", recBy); }; $("#recRead", d).onclick = () => { d.close(); acceptRec(rb, "reading", recBy); }; }
   $("#recLater", d).onclick = () => d.close();
   d.showModal();
+}
+
+/* ---------- priateľky: žiadosť podľa e-mailu, prijatie, čo čítajú ---------- */
+let friendsList = [];           // z my_friends(): { id, friend, name, email, status, incoming }
+let friendsState = "off";       // off | loading | ready | missing (chýba priatelia.sql) | error
+const friendBooks = {};         // friend uuid -> { books } alebo { error }
+const friendName = (f) => f.name || (f.email || "").split("@")[0] || "Kamarátka";
+const accepted = () => friendsList.filter((f) => f.status === "accepted");
+const incomingReq = () => friendsList.filter((f) => f.status === "pending" && f.incoming);
+const sqlMissing = (err) => /function|schema|does not exist|404|PGRST202/i.test(String((err && (err.message || err.code)) || ""));
+
+async function syncProfile() {
+  if (store !== CloudStore || !user || friendsState === "missing") return;
+  try {
+    const { error } = await sb.from("profiles").upsert({ user_id: user.id, name: clip(state.settings.name, 40), share: state.settings.shareFriends !== false, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  } catch (e) { console.warn("Profil sa neuložil", e); }
+}
+async function loadFriends(announce) {
+  if (store !== CloudStore || !user) return;
+  if (friendsState === "off") friendsState = "loading";
+  try {
+    const { data, error } = await sb.rpc("my_friends");
+    if (error) throw error;
+    const before = JSON.stringify(friendsList.map((f) => [f.id, f.status]));
+    const knownIn = new Set(incomingReq().map((f) => f.id));
+    friendsList = data || [];
+    const changed = friendsState !== "ready" || JSON.stringify(friendsList.map((f) => [f.id, f.status])) !== before;
+    friendsState = "ready";
+    const fresh = incomingReq().filter((f) => !knownIn.has(f.id));
+    if (announce && fresh.length) toast(fresh.length === 1 ? `${friendName(fresh[0])} si ťa chce pridať do priateliek.` : `Máš ${fresh.length} nové žiadosti o priateľstvo.`);
+    const incChanged = [...knownIn].join() !== incomingReq().map((f) => f.id).join();
+    if (changed) { updateFriendsBadge(); const r = route(); if (state.settings.onboarded && (r === "priatelky" || (r === "domov" && incChanged))) render(); }
+  } catch (e) {
+    friendsState = sqlMissing(e) ? "missing" : "error";
+    console.warn("Priateľky sa nenačítali", e);
+    if (route() === "priatelky") render();
+  }
+}
+function updateFriendsBadge() {
+  const n = incomingReq().length, a = $('.tabs a[data-route="priatelky"]'); if (!a) return;
+  let bd = a.querySelector(".tab-badge");
+  if (!n) { if (bd) bd.remove(); a.removeAttribute("aria-description"); return; }
+  if (!bd) { bd = document.createElement("i"); bd.className = "tab-badge"; bd.setAttribute("aria-hidden", "true"); a.appendChild(bd); }
+  bd.textContent = n; a.setAttribute("aria-description", `${n} ${plural(n, "nová žiadosť", "nové žiadosti", "nových žiadostí")}`);
+}
+
+function requestsHTML() {
+  const inc = incomingReq(); if (!inc.length) return "";
+  return `<section class="section" aria-labelledby="h-freq">
+    <div class="section-head"><h2 id="h-freq">Žiadosti o priateľstvo</h2></div>
+    <div class="friends-grid">${inc.map((f) => `<article class="card friend-req">
+      <span class="avatar" style="--h:${hueOf(f.email || f.name)}" aria-hidden="true">${esc(friendName(f).slice(0, 1).toUpperCase())}</span>
+      <div><h3>${esc(friendName(f))}</h3><p class="muted">${esc(f.email)} si ťa chce pridať do priateliek.</p>
+      <div class="row"><button class="btn small" data-freq-yes="${f.id}">Prijať</button><button class="btn quiet small" data-freq-no="${f.id}">Odmietnuť</button></div></div>
+    </article>`).join("")}</div></section>`;
+}
+async function answerFriend(id, yes) {
+  const f = friendsList.find((x) => String(x.id) === String(id)); if (!f) return;
+  try {
+    const { data, error } = await sb.rpc("answer_friend_request", { request_id: f.id, accept: yes });
+    if (error) throw error;
+    if (yes) { f.status = "accepted"; f.incoming = true; toast(`Ty a ${friendName(f)} ste teraz priateľky.`); }
+    else { friendsList = friendsList.filter((x) => x !== f); toast("Žiadosť odmietnutá."); }
+    if (data !== "ok") loadFriends();
+  } catch (e) { console.error(e); toast("Nepodarilo sa spojiť so serverom. Skús znova."); }
+  updateFriendsBadge(); render();
+}
+
+async function getFriendBooks(f, force) {
+  if (!force && friendBooks[f.friend]) return friendBooks[f.friend];
+  try {
+    const { data, error } = await sb.rpc("friend_books", { friend: f.friend });
+    if (error) throw error;
+    const books = Array.isArray(data && data.books) ? data.books.map(friendBook) : null;
+    friendBooks[f.friend] = books ? { books } : { error: (data && data.error) || "error" };
+  } catch (e) { console.warn(e); return { error: "network" }; }
+  return friendBooks[f.friend];
+}
+// knihy priateľky beriem ako cudzie dáta: orežem a skontrolujem
+function friendBook(r) {
+  r = r || {};
+  const cover = typeof r.cover === "string" && (/^https:\/\//.test(r.cover) || /^data:image\/(jpeg|png|webp);base64,/.test(r.cover)) ? r.cover : "";
+  return { title: clip(r.title, 200) || "Bez názvu", authors: Array.isArray(r.authors) ? r.authors.filter((x) => typeof x === "string").map((x) => clip(x, 80)) : [], cover,
+    pages: Math.max(0, Math.min(20000, Number(r.pages) || 0)), currentPage: Math.max(0, Math.min(20000, Number(r.currentPage) || 0)), rating: Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0))),
+    shelf: r.shelf === "read" ? "read" : "reading", startDate: /^\d{4}-\d\d-\d\d$/.test(r.startDate) ? r.startDate : "", endDate: /^\d{4}-\d\d-\d\d$/.test(r.endDate) ? r.endDate : "" };
+}
+const nowReadingLine = (fb) => {
+  if (!fb) return `<span class="muted">Načítavam…</span>`;
+  if (fb.error === "private") return `<span class="muted">Svoje knihy nezdieľa.</span>`;
+  if (fb.error) return "";
+  const r = fb.books.filter((b) => b.shelf === "reading");
+  return r.length ? `Číta: <b>${esc(r[0].title)}</b>${r[0].pages ? ` · ${pct(r[0])} %` : ""}${r.length > 1 ? ` a ešte ${r.length - 1}` : ""}` : `<span class="muted">Práve nič nečíta.</span>`;
+};
+
+function renderFriends() {
+  const s = state.settings;
+  const main = $("#main");
+  if (store !== CloudStore) {
+    main.innerHTML = `<section class="section"><h1>Priateľky</h1><div class="empty"><h3>Priateľky fungujú po prihlásení</h3><p>Zapni prihlasovanie podľa návodu v README a potom si pridaj kamarátky podľa e-mailu.</p></div></section>`;
+    return;
+  }
+  const acc = accepted(), sent = friendsList.filter((f) => f.status === "pending" && !f.incoming);
+  main.innerHTML = `
+  <section class="section friends-page" aria-labelledby="h-friends">
+    <div class="section-head"><h1 id="h-friends">Priateľky</h1></div>
+    ${friendsState === "missing" ? `<div class="card block"><h3>Priateľky ešte nie sú zapnuté</h3><p>V Supabase otvor SQL Editor, vlož celý súbor <b>priatelia.sql</b> a stlač Run. Stačí raz, potom obnov stránku.</p></div>` : `
+    <form class="card add-friend" id="friendForm">
+      <h2>Pridať kamarátku</h2>
+      <p class="muted">Napíš e-mail, ktorým sa prihlasuje do Záložky. Pošlem jej žiadosť a keď ju prijme, uvidíte navzájom, čo čítate.</p>
+      <div class="search-row"><label for="friendEmail" class="sr">E-mail kamarátky</label><input id="friendEmail" type="email" autocomplete="off" inputmode="email" placeholder="kamaratka@gmail.com" required><button class="btn" id="friendSend">Poslať žiadosť</button></div>
+      <p class="hint" id="friendMsg" role="status"></p>
+      ${s.name ? "" : `<label style="margin-top:6px">Ako ťa majú vidieť priateľky?<input id="friendMyName" maxlength="40" autocomplete="given-name" placeholder="Tvoje meno (inak uvidia tvoj e-mail)"></label>`}
+    </form>`}
+    ${friendsState === "error" ? `<p class="hint">Priateľky sa nepodarilo načítať. Skontroluj internet.</p>` : ""}
+  </section>
+  ${requestsHTML()}
+  ${friendsState === "ready" || friendsState === "loading" ? `
+  <section class="section" aria-labelledby="h-flist">
+    <div class="section-head"><h2 id="h-flist">Moje priateľky${acc.length ? ` (${acc.length})` : ""}</h2></div>
+    ${friendsState === "loading" ? `<p class="loading">Načítavam…</p>` : acc.length ? `<div class="friends-grid">${acc.map((f) => `<button class="card friend-card" data-friend-open="${f.id}">
+      <span class="avatar" style="--h:${hueOf(f.email || f.name)}" aria-hidden="true">${esc(friendName(f).slice(0, 1).toUpperCase())}</span>
+      <span><b class="fname">${esc(friendName(f))}</b><span class="fnow" data-fnow="${f.friend}">${nowReadingLine(friendBooks[f.friend])}</span></span>
+    </button>`).join("")}</div>` : `<div class="empty"><h3>Zatiaľ tu nikto nie je</h3><p>Pridaj si prvú kamarátku podľa e-mailu.</p></div>`}
+  </section>
+  ${sent.length ? `<section class="section" aria-labelledby="h-fsent"><div class="section-head"><h2 id="h-fsent">Čaká na prijatie</h2></div>
+    <ul class="sent-list">${sent.map((f) => `<li class="card"><span>${esc(f.name || f.email)}${f.name ? ` <span class="muted">· ${esc(f.email)}</span>` : ""}</span><button class="btn quiet small" data-friend-cancel="${f.id}">Zrušiť žiadosť</button></li>`).join("")}</ul></section>` : ""}
+  <section class="section"><div class="card">
+    <label class="switch"><span>Priateľky vidia, čo čítam<br><small class="muted" style="font-weight:400">Rozčítané a prečítané knihy s hodnotením. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné.</small></span><input type="checkbox" id="shareSw" ${s.shareFriends !== false ? "checked" : ""}></label>
+  </div></section>` : ""}`;
+
+  const form = $("#friendForm");
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = $("#friendMsg"), inp = $("#friendEmail"), btn = $("#friendSend");
+    const email = inp.value.trim().toLowerCase();
+    if (!isEmail(email)) { msg.textContent = "Toto nevyzerá ako e-mail."; inp.focus(); return; }
+    const nm = $("#friendMyName"); if (nm && nm.value.trim()) { s.name = nm.value.trim(); save(); syncProfile(); }
+    btn.disabled = true; msg.textContent = "Hľadám…";
+    try {
+      const { data, error } = await sb.rpc("send_friend_request", { to_email: email });
+      if (error) throw error;
+      const texts = {
+        ok: "Žiadosť poslaná. Keď ju kamarátka prijme, objaví sa v tvojich priateľkách.",
+        accepted: "Aj ona ti poslala žiadosť, takže ste rovno priateľky!",
+        no_account: "S týmto e-mailom ešte nikto nemá Záložku. Pošli jej odkaz na appku, nech sa zaregistruje, a potom ju pridaj.",
+        self: "To si ty 🙂 Napíš e-mail kamarátky.", already_friends: "Už ste priateľky.", already_sent: "Žiadosť už si jej poslala, čaká na prijatie.",
+        too_many: "Dnes si poslala veľa žiadostí. Skús zajtra.",
+      };
+      msg.textContent = texts[data] || "Nepodarilo sa poslať. Skús to znova.";
+      if (data === "ok" || data === "accepted") { inp.value = ""; await loadFriends(); $("#friendMsg").textContent = texts[data]; }
+    } catch (err) {
+      console.error(err);
+      msg.textContent = sqlMissing(err) ? "Priateľky ešte nie sú zapnuté (chýba priatelia.sql v Supabase)." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
+    }
+    const b2 = $("#friendSend"); if (b2) b2.disabled = false;
+  };
+  const sw = $("#shareSw"); if (sw) sw.onchange = () => { s.shareFriends = sw.checked; save(); syncProfile(); toast(sw.checked ? "Priateľky uvidia, čo čítaš." : "Tvoje knihy sú teraz skryté pred priateľkami."); };
+  if (friendsState === "off") loadFriends();
+  // načítať, čo práve čítajú
+  acc.forEach(async (f) => {
+    if (friendBooks[f.friend]) return;
+    const fb = await getFriendBooks(f);
+    const el = $(`[data-fnow="${f.friend}"]`); if (el) el.innerHTML = nowReadingLine(fb);
+  });
+}
+
+async function cancelFriend(id) {
+  const f = friendsList.find((x) => String(x.id) === String(id)); if (!f) return;
+  try {
+    const { error } = await sb.rpc("remove_friend", { request_id: f.id });
+    if (error) throw error;
+    friendsList = friendsList.filter((x) => x !== f); delete friendBooks[f.friend];
+    toast(f.status === "accepted" ? `${friendName(f)} už nie je v tvojich priateľkách.` : "Žiadosť zrušená.");
+  } catch (e) { console.error(e); toast("Nepodarilo sa spojiť so serverom. Skús znova."); }
+  updateFriendsBadge(); render();
+}
+
+async function openFriend(id) {
+  const f = friendsList.find((x) => String(x.id) === String(id)); if (!f) return;
+  const d = $("#bookDlg");
+  const head = `<form method="dialog" class="sheet-head"><h2 id="friendTitle">${esc(friendName(f))}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>`;
+  d.setAttribute("aria-labelledby", "friendTitle");
+  d.innerHTML = `${head}<div class="sheet-body"><p class="loading">Načítavam jej knihy…</p></div>`;
+  if (!d.open) d.showModal();
+  const fb = await getFriendBooks(f, true);
+  if (!d.open) return;
+  let body;
+  if (fb.error) {
+    body = `<div class="empty"><h3>${fb.error === "private" ? "Svoje knihy nezdieľa" : fb.error === "not_friends" ? "Už nie ste priateľky" : "Knihy sa nepodarilo načítať"}</h3><p>${fb.error === "private" ? "Kamarátka si zdieľanie vypla v nastaveniach." : fb.error === "network" ? "Skontroluj internet a skús znova." : ""}</p></div>`;
+  } else {
+    const y = new Date().getFullYear();
+    const reading = fb.books.filter((b) => b.shelf === "reading");
+    const read = fb.books.filter((b) => b.shelf === "read").sort((a, b) => (b.endDate || "").localeCompare(a.endDate || ""));
+    const yr = read.filter((b) => (b.endDate || "").startsWith(String(y)));
+    const pages = yr.reduce((s, b) => s + (b.pages || 0), 0);
+    const rated = read.filter((b) => b.rating);
+    const avg = rated.length ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length).toLocaleString("sk-SK", { maximumFractionDigits: 1 }) : "–";
+    const ftile = (b) => `<div class="book-tile static">${coverHTML(b)}<span class="t">${esc(b.title)}</span><span class="a">${esc(b.authors.join(", "))}</span>${b.shelf === "read" ? starsStatic(b.rating) : b.pages ? `<span class="mini-bar" aria-label="${pct(b)} % prečítané"><i style="width:${pct(b)}%"></i></span>` : ""}</div>`;
+    body = `
+      <div class="stats-mini friend-stats">
+        <div class="stat"><b>${yr.length}</b><span>${plural(yr.length, "kniha", "knihy", "kníh")} v roku ${y}</span></div>
+        <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>${plural(pages, "strana", "strany", "strán")} v roku ${y}</span></div>
+        <div class="stat"><b>${read.length}</b><span>prečítaných spolu</span></div>
+        <div class="stat"><b>${avg}</b><span>priemerné hodnotenie</span></div>
+      </div>
+      <h3 class="block">Práve číta</h3>
+      ${reading.length ? `<div class="book-grid">${reading.map(ftile).join("")}</div>` : `<p class="muted">Momentálne nič nečíta.</p>`}
+      <h3 class="block">Prečítané</h3>
+      ${read.length ? `<div class="book-grid">${read.map(ftile).join("")}</div>` : `<p class="muted">Zatiaľ žiadne prečítané knihy.</p>`}`;
+  }
+  d.innerHTML = `${head}<div class="sheet-body">${body}
+    <div class="block row"><button class="btn quiet small" id="friendRemove">Odobrať z priateliek</button></div></div>`;
+  const rm = $("#friendRemove", d);
+  rm.onclick = () => {
+    if (rm.dataset.sure) { d.close(); cancelFriend(f.id); return; }
+    rm.dataset.sure = "1"; rm.textContent = `Naozaj odobrať ${friendName(f)}?`; rm.classList.add("danger");
+  };
+  const el = $(`[data-fnow="${f.friend}"]`); if (el) el.innerHTML = nowReadingLine(fb);
 }
 
 /* ---------- progress mini-dialog ---------- */
@@ -1425,7 +1648,7 @@ function openSettings() {
   $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; save(); applyTheme(); openSettings(); render(); }));
   const ms = $("#modeSel", d); if (ms) ms.onchange = () => { s.mode = ms.value; save(); applyTheme(); };
   $("#animSw", d).onchange = (e) => { s.calm = !e.target.checked; save(); applyTheme(); };
-  $("#nmIn", d).onchange = (e) => { s.name = e.target.value.trim(); save(); render(); };
+  $("#nmIn", d).onchange = (e) => { s.name = e.target.value.trim(); save(); render(); syncProfile(); };
   $("#goalIn", d).onchange = (e) => { s.goal = Math.max(1, +e.target.value || 1); save(); render(); };
   $("#dpIn", d).onchange = (e) => { s.dailyPages = Math.min(300, Math.max(1, Math.round(+e.target.value || 10))); e.target.value = s.dailyPages; save(); render(); };
   $("#wgIn", d).onchange = (e) => { s.weekGoal = Math.min(7, Math.max(1, Math.round(+e.target.value || 5))); e.target.value = s.weekGoal; save(); render(); };
@@ -1508,6 +1731,10 @@ document.addEventListener("click", async (e) => {
   else if (ds.recommend) openRecommend(ds.recommend);
   else if (ds.inboxAdd) answerInbox(ds.inboxAdd, true);
   else if (ds.inboxNo) answerInbox(ds.inboxNo, false);
+  else if (ds.freqYes) answerFriend(ds.freqYes, true);
+  else if (ds.freqNo) answerFriend(ds.freqNo, false);
+  else if (ds.friendOpen) openFriend(ds.friendOpen);
+  else if (ds.friendCancel) cancelFriend(ds.friendCancel);
   else if (ds.progress) openProgress(ds.progress);
   else if (ds.finish) finishBook(ds.finish);
   else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
@@ -1585,8 +1812,10 @@ async function startCloud(local) {
     toast("Nepodarilo sa načítať knihy z účtu. Skontroluj internet.");
     state = { ...defaults(), ...(local || {}) };
   }
+  document.body.classList.add("cloud");
   applyTheme(); render();
   loadInbox(true);
+  loadFriends(true).then(syncProfile);
 }
 function setNewPassword() {
   const d = $("#miniDlg");
