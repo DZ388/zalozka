@@ -205,24 +205,40 @@ async function searchBooks(q, signal) {
   // Google pri slovenčine rád pridá staré časopisy, ktoré s hľadaním nesúvisia: čo nemá v názve ani u autora
   // (skoro) žiadne hľadané slovo, vyhodíme, a knihy so všetkými slovami idú navrch (slovenské, potom české, potom ostatné)
   const words = isbn ? [] : queryWords(q);
-  const rank = (b) => (b.m === 1 ? 0 : 10) + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
-  out.forEach((b) => (b.m = matchShare(words, b)));
+  // poradie: najprv presná zhoda názvu (alebo mena autora), potom názov, ktorý hľadaním začína, potom všetky slová v názve,
+  // potom slová rozdelené medzi názov a autora; v rámci toho slovenské, české, ostatné a knihy s obálkou skôr
+  const flat = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+  const qf = flat(q);
+  const fit = (b) => {
+    if (isbn) return 0;
+    const t = flat(b.title), main = flat(String(b.title).split(/:\s/)[0]), au = (b.authors || []).map(flat);
+    if (t === qf) return 0;
+    if (main === qf || au.includes(qf)) return 0.3;
+    if (main.startsWith(qf + " ") || t.startsWith(qf + " ")) return 1;
+    if (matchShare(words, { title: b.title, authors: [] }) === 1) return 2;
+    if (b.m === 1) return 3;
+    return 10;
+  };
+  const rank = (b) => b.fit * 3 + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5);
+  out.forEach((b) => { b.m = matchShare(words, b); b.fit = fit(b); });
   const minShare = out.some((b) => b.m === 1) ? 0.5 : 0.01;
   return out.filter((b) => b.m >= minShare)
-    .sort((a, b) => rank(a) - rank(b)).slice(0, 40).map(({ m, ...b }) => b);
+    .sort((a, b) => rank(a) - rank(b)).slice(0, 40).map(({ m, fit, ...b }) => b);
 }
 
 /* ---------- book operations ---------- */
-function addBook(r, shelf) {
+// shelf "read" = kniha prečítaná v minulosti: bez kreditov, bez dňa v sérii (endDate je nepovinný dátum dočítania)
+function addBook(r, shelf, endDate = "") {
   const exists = state.books.find((b) => b.key === r.key || (r.isbn && b.isbn === r.isbn));
   if (exists) { toast("Túto knihu už máš na poličke."); openBook(exists.id); return; }
   const b = { id: uid(), key: r.key || "manual:" + uid(), src: r.src || "manual", title: r.title, authors: r.authors || [], cover: r.cover || "", pages: Number(r.pages) || 0, year: r.year || "", isbn: r.isbn || "", categories: r.categories || [],
     shelf, startDate: shelf === "reading" ? today() : "", endDate: "", currentPage: 0, rating: 0, review: "", quotes: [], log: [], addedAt: Date.now() };
+  if (shelf === "read") { b.pastRead = true; b.endDate = endDate; b.currentPage = b.pages; }
   state.books.unshift(b);
   save();
   $("#addDlg").close();
   render();
-  toast(shelf === "reading" ? `Začínaš čítať „${b.title}“. Veľa zábavy!` : `„${b.title}“ je na poličke Chcem si prečítať.`, { label: "Späť", fn: () => { state.books = state.books.filter((x) => x.id !== b.id); save(); render(); } });
+  toast(shelf === "reading" ? `Začínaš čítať „${b.title}“. Veľa zábavy!` : shelf === "read" ? `„${b.title}“ je medzi prečítanými.` : `„${b.title}“ je na poličke Chcem si prečítať.`, { label: "Späť", fn: () => { state.books = state.books.filter((x) => x.id !== b.id); save(); render(); } });
 }
 
 function setShelf(b, shelf) {
@@ -234,7 +250,8 @@ function setShelf(b, shelf) {
     if (!b.startDate) b.startDate = today();
     if (!b.endDate) b.endDate = today();
     if (b.pages) b.currentPage = b.pages;
-    if (prev !== "read") { logDay(b, b.currentPage, prevPage); ZScenes.celebrate(state.settings.genre); creditProgress(b, b.pages || b.currentPage || 0, true); }
+    // knihy pridané ako už prečítané kredity nedostanú ani po presunutí medzi policami
+    if (prev !== "read" && !b.pastRead) { logDay(b, b.currentPage, prevPage); ZScenes.celebrate(state.settings.genre); creditProgress(b, b.pages || b.currentPage || 0, true); }
   }
   if (shelf !== "read") b.endDate = "";
   save();
@@ -257,7 +274,7 @@ function dayInfo() {
   const get = (d) => (m[d] ||= { n: 0, fin: false, old: false });
   for (const b of state.books) {
     for (const l of b.log || []) { const x = get(l.d); if (l.s == null) x.old = true; else x.n += Math.max(0, (l.p || 0) - l.s); }
-    if (b.shelf === "read" && b.endDate) get(b.endDate).fin = true;
+    if (b.shelf === "read" && b.endDate && !b.pastRead) get(b.endDate).fin = true;
   }
   return m;
 }
@@ -1393,8 +1410,24 @@ function resultHTML(r, i) {
     ${coverHTML(r)}
     <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
     <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
-      `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
+      `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn ghost small" data-pick="${i}" data-shelf="read">Už prečítaná</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
   </div>`;
+}
+// „Už prečítaná“: ešte sa opýtame na dátum dočítania (nepovinný) priamo vo výsledku
+function askReadDate(row, r) {
+  const acts = $(".acts", row); if (!acts || !r) return;
+  const old = acts.innerHTML, id = "rd" + uid();
+  acts.classList.add("read-ask");
+  acts.innerHTML = `<label for="${id}">Kedy si ju dočítala? <span class="muted">(nepovinné)</span></label>
+    <input type="date" id="${id}" max="${today()}">
+    <button type="button" class="btn small" data-readok>Pridať do Prečítaných</button><button type="button" class="btn ghost small" data-readno>Späť</button>`;
+  const inp = $("input", acts);
+  inp.focus();
+  $("[data-readno]", acts).onclick = () => { acts.classList.remove("read-ask"); acts.innerHTML = old; $("[data-shelf=read]", acts)?.focus(); };
+  $("[data-readok]", acts).onclick = () => {
+    const d = inp.value && inp.value <= today() ? inp.value : "";
+    addBook(r, "read", d);
+  };
 }
 async function runSearch(q) {
   q = q.trim();
@@ -1429,14 +1462,22 @@ function shrinkImage(file, maxW = 320) {
     img.onerror = rej; img.src = url;
   });
 }
+$("#manualForm").addEventListener("change", (e) => {
+  if (e.target.name !== "shelf") return;
+  const end = $("#manualForm .manual-end");
+  end.hidden = e.target.value !== "read";
+  $("input", end).max = today();
+});
 $("#manualForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
   const file = f.get("cover");
   let cover = "";
   if (file && file.size) { try { cover = await shrinkImage(file); } catch { toast("Fotku obálky sa nepodarilo načítať."); } }
-  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, "reading");
+  const shelf = ["want", "reading", "read"].includes(f.get("shelf")) ? f.get("shelf") : "reading";
+  addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, shelf, shelf === "read" ? String(f.get("endDate") || "") : "");
   e.target.reset();
+  $("#manualForm .manual-end").hidden = true;
 });
 
 /* ---------- ISBN scanner ---------- */
@@ -2559,6 +2600,7 @@ document.addEventListener("click", async (e) => {
   else if (ds.dnf) tossToBox(ds.dnf);
   else if (ds.undnf) returnFromBox(ds.undnf);
   else if (ds.act === "dnfbox") openDnfBox();
+  else if (ds.pick !== undefined && ds.shelf === "read") askReadDate(t.closest(".result"), lastResults[+ds.pick]);
   else if (ds.pick !== undefined && ds.shelf) addBook(lastResults[+ds.pick], ds.shelf);
   else if (ds.shelftab) { libShelf = ds.shelftab; renderLibrary(); $(`[data-shelftab="${libShelf}"]`).focus(); }
   else if (ds.shelf && t.tagName === "A") { libShelf = ds.shelf; }

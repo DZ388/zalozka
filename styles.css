@@ -843,3 +843,14 @@ dialog.sheet.chat[open]{display:flex}
 .dnf-info b{font-family:var(--font-head);font-size:16px}
 .dnf-info .btn{margin-top:6px}
 .dnf-note{padding:14px;border-radius:12px;background:var(--surface-2)}
+
+/* pridanie už prečítanej knihy: dátum dočítania priamo vo výsledku hľadania */
+.result .acts.read-ask{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-start;padding-top:4px;border-top:1px dashed var(--line)}
+.result .acts.read-ask label{display:block;font-size:14px;font-weight:600;flex-basis:100%}
+.result .acts.read-ask label .muted{font-weight:400}
+.result .acts.read-ask input[type=date]{flex:1 1 100%;min-height:42px}
+.result .acts.read-ask .btn{flex:1 1 auto}
+.manual-shelf{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.manual-shelf legend{font-size:14px;padding:0 4px}
+.manual-shelf label{display:flex;align-items:center;gap:6px;font-size:14.5px}
+.manual-end[hidden]{display:none}
