@@ -33,7 +33,14 @@ V detaile knihy ťukni na **Odporučiť kamarátke**.
   Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `odporucania.sql` **→ Run**.
 - **Odkazom** (kamarátka Záložku ešte nemá): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
 
+## Priateľky
+V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kamarátka prihlasuje, a appka jej pošle žiadosť. Žiadosť uvidí na úvode a v časti Priateľky, kde ju prijme alebo odmietne.
+- Priateľky navzájom vidia rozčítané a prečítané knihy s hodnotením a pár čísel. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné. Zdieľanie sa dá vypnúť prepínačom na stránke Priateľky.
+- Pri odporúčaní knihy sa priateľky ukážu ako tlačidlá s menom.
+- Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `priatelia.sql` **→ Run**.
+
 ## Súbory
+- `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
 - `index.html` – kostra stránky
 - `styles.css` – vzhľad a témy

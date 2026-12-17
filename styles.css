@@ -614,3 +614,28 @@ html.calm .flame-big.lit svg{animation:none}
 .b-name{font-size:13px;font-weight:600}
 .badge.locked .b-name{color:var(--muted);font-weight:500}
 .heat-legend i.l1{background:color-mix(in srgb,var(--accent) 35%,var(--surface-2))}
+
+/* ---------- priateľky ---------- */
+.cloud-only{display:none!important}
+body.cloud .cloud-only{display:flex!important}
+.tabs a{position:relative}
+.tab-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center;box-sizing:border-box}
+@media (max-width:760px){.tab-badge{right:calc(50% - 22px)}}
+.friends-page h1{margin:0}
+.add-friend h2{margin:0 0 4px;font-size:20px}
+.add-friend .search-row{margin-top:12px}
+.friends-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.avatar{--h:200;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,hsl(var(--h) 45% 38%),hsl(calc(var(--h) + 40) 55% 58%));color:#fff;font-weight:700;font-size:20px}
+.friend-card{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;display:flex;gap:14px;align-items:center;min-height:76px}
+.friend-card:hover{border-color:var(--accent)}
+.friend-card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.friend-card .fname{display:block;font-size:17px}
+.friend-card .fnow{display:block;font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.friend-req{display:flex;gap:14px;align-items:flex-start}
+.friend-req h3{margin:0 0 2px;font-size:18px}
+.friend-req p{margin:0 0 10px;font-size:14px;word-break:break-word}
+.sent-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sent-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
+.friend-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
+@media (max-width:560px){.friend-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.book-tile.static{cursor:default}
