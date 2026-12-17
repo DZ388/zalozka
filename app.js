@@ -2446,8 +2446,56 @@ function openSettings() {
 }
 
 /* ---------- auth screen ---------- */
-function renderAuth(mode = "login", note = "") {
+/* ukážka zariadenej poličky pre nových návštevníkov (len na pozretie) */
+const DEMO_SHELF = [
+  ["deco", "aloe"],
+  ["book", "Pýcha a predsudok", "Austen", 44, 0.94, "#5b1a1e", "#f0dcae", 0],
+  ["book", "Hobit", "Tolkien", 38, 0.86, "#21402f", "#eadbb0", 1, true],
+  ["book", "Malý princ", "Exupéry", 30, 0.8, "#1d2e4a", "#e9d8a6", 2],
+  ["deco", "zarazka-mosadz"],
+  ["deco", "svietnik-mosadz"],
+];
+function demoShelfHTML() {
+  const items = DEMO_SHELF.map(([kind, ...a]) => {
+    if (kind === "deco") { const it = DECOR[a[0]]; return `<div class="sb deco" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body"><img src="${decorImg(a[0])}" alt=""></span></div>`; }
+    const [title, author, w, hf, bg, ink, v, reading] = a;
+    return `<div class="sb" style="--hf:${hf}">${reading ? `<span class="bm"></span>` : ""}<span class="sb-body spine v${v}${w < 36 ? " thin" : ""}" style="--w:${w};--c:${bg};--ink:${ink}"><span class="sp-t"><span>${esc(title)}</span></span><span class="sp-a">${esc(author)}</span><span class="sp-logo"></span></span></div>`;
+  }).join("");
+  return `<figure class="demo-shelf">
+      <div class="case view-spines" data-wood="dub" aria-hidden="true" inert>
+        <div class="case-sec"><div class="books"><div class="deco-lights"></div>${items}</div></div>
+      </div>
+      <span class="demo-coin" aria-hidden="true"><span class="coin"></span>+24</span>
+      <figcaption class="sr">Ukážka knižnice v Záložke: tri knihy, rastlinka, zarážka a svietnik na drevenej poličke.</figcaption>
+    </figure>`;
+}
+
+function renderAuth(mode = "welcome", note = "") {
   document.body.classList.add("bare");
+  if (mode === "welcome") {
+    $("#main").innerHTML = `
+    <section class="welcome">
+      <div class="card welcome-card">
+        <div class="welcome-text">
+          <p class="eyebrow">Čitateľský denník</p>
+          <h1>Kniha za knihou si postavíš vlastnú knižnicu</h1>
+          <p class="lead">Zapisuj si, čo čítaš, a za každú prečítanú stranu si postupne zariaďuj vlastnú knižnicu.</p>
+          <ul class="welcome-points">
+            <li>Za strany dostaneš kredity a kúpiš si za ne rastlinky, lampičky či sošky na poličku.</li>
+            <li>Kamarátky ti môžu poslať knižný tip priamo do appky.</li>
+            <li>Nájdeš slovenské a české vydania, stačí aj naskenovať ISBN.</li>
+          </ul>
+          <div class="welcome-actions">
+            <button class="btn" data-auth="signup">Vytvoriť účet</button>
+            <button class="btn ghost" data-auth="login">Prihlásiť sa</button>
+          </div>
+        </div>
+        ${demoShelfHTML()}
+      </div>
+    </section>`;
+    $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));
+    return;
+  }
   $("#main").innerHTML = `
     <section class="auth">
       <div class="card">
@@ -2460,8 +2508,9 @@ function renderAuth(mode = "login", note = "") {
           <p class="hint" role="alert" id="authMsg">${esc(note)}</p>
         </form>
         <div class="row" style="justify-content:space-between;margin-top:8px">
-          ${mode === "login" ? `<button class="btn quiet small" data-auth="signup">Nemám účet</button><button class="btn quiet small" data-auth="reset">Zabudla som heslo</button>` : `<button class="btn quiet small" data-auth="login">Späť na prihlásenie</button>`}
+          ${mode === "login" ? `<button class="btn quiet small" data-auth="signup">Nemám účet</button><button class="btn quiet small" data-auth="reset">Zabudla som heslo</button>` : mode === "signup" ? `<button class="btn quiet small" data-auth="login">Už mám účet</button>` : `<button class="btn quiet small" data-auth="login">Späť na prihlásenie</button>`}
         </div>
+        <button class="btn quiet small auth-back" data-auth="welcome">← Čo je Záložka</button>
       </div>
     </section>`;
   $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));
