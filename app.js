@@ -881,8 +881,18 @@ const DECOR = {
   "lod": { n: "Model plachetnice", c: "Sošky", p: 1500, h: 0.92, a: 0.98 },
   "budik": { n: "Starý budík", c: "Ostatné", p: 500, h: 0.62, a: 0.753 },
   "truhlica": { n: "Kovaná truhlica", c: "Ostatné", p: 700, h: 0.6, a: 1.447 },
+  "salka": { n: "Šálka čaju", c: "Ostatné", p: 400, h: 0.42, a: 1.573, fx: "steam" },
+  "kalamar": { n: "Kalamár s brkom", c: "Ostatné", p: 500, h: 0.92, a: 0.45 },
+  "hodiny": { n: "Presýpacie hodiny", c: "Ostatné", p: 600, h: 0.82, a: 0.68 },
+  "gula": { n: "Snehová guľa", c: "Ostatné", p: 700, h: 0.72, a: 0.72 },
+  "globus": { n: "Starý glóbus", c: "Ostatné", p: 900, h: 1.0, a: 0.723 },
+  "macka-spiaca": { n: "Spiaca mačka", c: "Zvieratká", p: 1300, h: 0.46, a: 1.72, fx: "breathe" },
+  "vajce": { n: "Dračie vajce", c: "Podľa žánru", p: 1200, h: 0.78, a: 0.623, g: "fantasy" },
+  "lupa": { n: "Lupa a fajka", c: "Podľa žánru", p: 800, h: 0.36, a: 1.98, g: "detektívka" },
+  "lebka": { n: "Lebka so sviečkou", c: "Podľa žánru", p: 900, h: 0.78, a: 0.903, fx: "flame", g: "horor" },
+  "ruza": { n: "Ruža pod sklom", c: "Podľa žánru", p: 1100, h: 1.0, a: 0.607, g: "romantika" },
 };
-const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Ostatné"];
+const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Zvieratká", "Podľa žánru", "Ostatné"];
 const decorImg = (item) => `img/dekor/${item}.webp?v=1`;
 const caseList = () => (state.settings.cases ||= []);
 const caseById = (id) => caseList().find((c) => c.id === id);
@@ -904,7 +914,7 @@ function zoneHTML(z, list, empty, showDecor) {
 }
 function decoHTML(d) {
   const it = DECOR[d.item];
-  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy"></span></button>`;
+  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body${it.fx ? " fx-" + it.fx : ""}" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy">${it.fx === "steam" ? '<i class="steam" aria-hidden="true"></i><i class="steam s2" aria-hidden="true"></i>' : it.fx === "flame" ? '<i class="glow" aria-hidden="true"></i>' : ""}</span></button>`;
 }
 // pozícia dekorácie = počet kníh pred ňou na tej istej polici
 function syncDecor(zoneEl) {
@@ -1262,7 +1272,7 @@ function paintShop() {
           const pr = shopPrice(id), lack = pr - bal;
           return `<article class="shop-item">
             <div class="shop-img${DECOR[id].top ? " wide" : ""}"><img src="${decorImg(id)}" alt="" loading="lazy"></div>
-            <h4>${esc(DECOR[id].n)}</h4>
+            <h4>${esc(DECOR[id].n)}${DECOR[id].g ? `<small class="shop-genre">${DECOR[id].g}</small>` : ""}</h4>
             <p class="price"><span class="coin" aria-hidden="true"></span>${pr.toLocaleString("sk-SK")}<span class="sr"> kreditov</span>${owned[id] ? `<small>máš ${owned[id]}</small>` : ""}</p>
             <button type="button" class="btn small" data-buy="${id}" ${!on || lack > 0 ? "disabled" : ""} ${on ? `aria-label="${lack > 0 ? `${esc(DECOR[id].n)}: chýba ${nKreditov(lack)}` : `Kúpiť ${esc(DECOR[id].n)} za ${nKreditov(pr)}`}"` : ""}>${!on ? "Kúpiť" : lack > 0 ? `Chýba ${lack.toLocaleString("sk-SK")}` : "Kúpiť"}</button>
           </article>`;

@@ -891,3 +891,17 @@ dialog.sheet.chat[open]{display:flex}
 @media (max-width:560px){.sug-edit{grid-template-columns:1fr}.sug-cover{flex-direction:row;flex-wrap:wrap;align-items:center}.sug-cover .cover{width:90px}}
 .admin-credits{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .admin-credits h4{margin:0 0 8px}
+
+/* živé dekorácie: para nad čajom, plamienok, dýchajúca mačka */
+.shop-genre{display:block;font:500 12px var(--font-body);color:var(--muted);margin-top:2px}
+.deco-body .steam{position:absolute;left:44%;top:-38%;width:16%;height:60%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.55),rgba(255,255,255,0) 65%);filter:blur(4px);opacity:0;animation:steam 4.2s ease-in infinite}
+.deco-body .steam.s2{left:52%;animation-delay:2.1s;width:13%}
+@keyframes steam{0%{transform:translate(0,40%) scaleX(.6);opacity:0}25%{opacity:.75}100%{transform:translate(-30%,-45%) scaleX(1.5) skewX(12deg);opacity:0}}
+.deco-body .glow{position:absolute;left:50%;top:5%;width:70%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle,rgba(255,200,110,.55),rgba(255,150,60,.18) 40%,transparent 70%);animation:flicker 2.6s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:.85;transform:translate(-50%,-50%) scale(1)}30%{opacity:1;transform:translate(-50%,-52%) scale(1.06)}55%{opacity:.7;transform:translate(-49%,-50%) scale(.95)}80%{opacity:.95}}
+.deco-body.fx-breathe img{transform-origin:50% 100%;animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scaleY(1)}45%{transform:scaleY(1.025) scaleX(1.006)}}
+@media (prefers-reduced-motion:reduce){.deco-body .steam,.deco-body .glow,.deco-body.fx-breathe img{animation:none}.deco-body .steam{display:none}}
+html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .deco-body.fx-breathe img{animation:none}

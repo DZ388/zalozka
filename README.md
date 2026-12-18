@@ -66,6 +66,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `databaza.sql` – spoločná databáza kníh, návrhy, správkyne a úložisko obálok
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
+- `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
