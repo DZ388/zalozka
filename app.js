@@ -376,7 +376,7 @@ function streakCard(st) {
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
 /* ---------- router ---------- */
-const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, citaty: renderQuotes, navrhy: () => renderAdmin() };
+const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, odznaky: renderBadges, citaty: renderQuotes, navrhy: () => renderAdmin() };
 let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
 function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
 function render() {
@@ -513,6 +513,15 @@ function zoneBooks(zone, sorter = LIB_SORTERS.manual) {
 }
 const bookZone = (b) => (inCase(b) ? "c:" + b.caseId : b.shelf);
 
+/* čitateľnosť chrbtov: krátky názov (bez podtitulu), trieda podľa dĺžky, svetlý chrbát, autor sa zmestí na šírku */
+const spineTitle = (t) => { const x = String(t).split(/\s[:–—-]\s|:\s/)[0].trim(); return x.length >= 3 ? x : t; };
+const isLightInk = (ink) => /^#1f1a16$/i.test(ink) || /^#[0-4]/.test(ink);
+function spineCls(title, w, ink) {
+  const n = title.length;
+  return `${w < 36 ? " thin" : ""}${n > 30 ? " xlong" : n > 16 ? " long" : ""}${isLightInk(ink) ? " lt" : ""}`;
+}
+const authorFit = (a, w) => (a ? Math.min(7.5, Math.max(5.2, (w - 5) / (a.length * 0.78))).toFixed(2) : 7.5);
+
 function shelfBook(b) {
   const h = hueOf(b.id + b.title);
   const label = `${b.title}${b.authors.length ? ", " + b.authors.join(", ") : ""}${b.shelf === "reading" && b.pages ? `, prečítané ${pct(b)} %` : ""}${b.shelf === "read" && b.rating ? `, ${b.rating} z 5 hviezdičiek` : ""}`;
@@ -527,8 +536,8 @@ function shelfBook(b) {
     const [bg, ink] = spineColors(b);
     const v = hueOf(b.title + "v") % 3;
     const author = (b.authors[0] || "").split(" ").pop();
-    const long = b.title.length > 16 ? " long" : "";
-    body = `<span class="sb-body spine v${v}${w < 36 ? " thin" : ""}${long}" style="--w:${w};--c:${bg};--ink:${ink}"><span class="sp-t"><span>${esc(b.title)}</span></span>${author ? `<span class="sp-a">${esc(author)}</span>` : ""}<span class="sp-logo"></span></span>`;
+    const title = spineTitle(b.title);
+    body = `<span class="sb-body spine v${v}${spineCls(title, w, ink)}" style="--w:${w};--c:${bg};--ink:${ink};--af:${authorFit(author, w)}"><span class="sp-t"><span>${esc(title)}</span></span>${author ? `<span class="sp-a">${esc(author)}</span>` : ""}<span class="sp-logo"></span></span>`;
   }
   return `<button type="button" class="sb" data-open="${b.id}" data-id="${b.id}" title="${esc(b.title)}" aria-label="${esc(label)}" aria-describedby="dndHelp"${hfStyle}>${mark}${body}</button>`;
 }
@@ -895,7 +904,7 @@ function zoneHTML(z, list, empty, showDecor) {
 }
 function decoHTML(d) {
   const it = DECOR[d.item];
-  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy"></span></button>`;
+  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy"></span></button>`;
 }
 // pozícia dekorácie = počet kníh pred ňou na tej istej polici
 function syncDecor(zoneEl) {
@@ -1338,10 +1347,6 @@ function renderStats() {
       <div class="heat" role="img" aria-label="Kalendár dní čítania">${cells.join("")}</div>
       <div class="heat-legend" aria-hidden="true"><span><i class="l0"></i>menej ako ${st.min} strán</span><span><i class="l1"></i>splnený deň</span><span><i class="l3"></i>${st.min * 5}+ strán</span>${st.jokerOn ? '<span><i class="jk"></i>žolík</span>' : ""}</div>
     </section>
-    <section class="section card" aria-labelledby="h-b"><h2 id="h-b">Odznaky za sériu</h2>
-      <p class="muted">Za každý míľnik dní čítania v rade dostaneš odznak. Ostanú ti, aj keď sa séria preruší.</p>
-      ${badgesHTML(st)}
-    </section>
     <div class="two section">
       <section class="card" aria-labelledby="h-r"><h2 id="h-r">Hodnotenia</h2>
         ${rated.length ? `<div class="hbars">${dist.map((d) => `<div class="hbar"><span>${"★".repeat(d.r)}</span><span class="track"><i style="width:${(d.n / maxD) * 100}%"></i></span><b>${d.n}</b></div>`).join("")}</div>` : '<p class="muted">Keď dočítaš a ohodnotíš knihu, uvidíš tu rozdelenie.</p>'}
@@ -1355,6 +1360,44 @@ function renderStats() {
       ${longest && longest.pages ? `<div class="card"><h3>Najhrubšia kniha</h3><p><b>${esc(longest.title)}</b><br><span class="muted">${nStran(longest.pages)}</span></p></div>` : ""}
     </div>` : ""}`;
   $("#yearSel").onchange = (e) => { statYear = +e.target.value; renderStats(); $("#yearSel").focus(); };
+}
+
+/* ---------- badges page ---------- */
+const BOOK_MS = [1, 5, 10, 25, 50, 100, 200];
+const BOOK_NAMES = { 1: "Prvá kniha", 5: "Päťka", 10: "Desať príbehov", 25: "Knihomoľka", 50: "Polstovka", 100: "Sto kníh", 200: "Knižná legenda" };
+const PAGE_MS = [1000, 5000, 10000, 25000, 50000, 100000];
+const PAGE_NAMES = { 1000: "Tisícka", 5000: "Päťtisíc", 10000: "Desaťtisíc", 25000: "Hora strán", 50000: "Oceán strán", 100000: "Stotisíc" };
+const kShort = (n) => (n >= 1000 ? `${n / 1000}k` : String(n));
+function badgeGroup(list, have, names, tierOf, label, unit) {
+  const got = list.filter((m) => have >= m).length;
+  return `<ul class="badges" role="list">${list.map((m) => {
+    const ok = have >= m;
+    return `<li class="badge ${ok ? tierOf(m) : "locked"}" title="${ok ? "Získané" : `Ešte ${(m - have).toLocaleString("sk-SK")} ${unit}`}">
+      <span class="medal" aria-hidden="true"><b>${kShort(m)}</b><small>${label(m)}</small></span>
+      <span class="b-name">${names[m]}</span><span class="sr">${ok ? "získaný odznak" : "zatiaľ nezískaný odznak"}: ${m.toLocaleString("sk-SK")} ${unit}</span></li>`;
+  }).join("")}</ul>${got < list.length ? `<p class="hint">Ďalší: <b>${names[list[got]]}</b>, chýba ti ${(list[got] - have).toLocaleString("sk-SK")} ${unit}.</p>` : `<p class="hint"><b>Všetky máš. Klobúk dole!</b></p>`}`;
+}
+function renderBadges() {
+  const st = streaks();
+  const read = state.books.filter((b) => b.shelf === "read");
+  const nBooks = read.length, nPages = read.reduce((s, b) => s + (b.pages || 0), 0);
+  const sGot = MILESTONES.filter((m) => badgeDate(m, st)).length;
+  const bGot = BOOK_MS.filter((m) => nBooks >= m).length, pGot = PAGE_MS.filter((m) => nPages >= m).length;
+  const total = MILESTONES.length + BOOK_MS.length + PAGE_MS.length, got = sGot + bGot + pGot;
+  $("#main").innerHTML = `
+    <div class="section-head"><h1 style="margin:0">Odznaky</h1><span class="chip">${got} z ${total}</span></div>
+    <section class="section card" aria-labelledby="h-b"><h2 id="h-b">Séria čítania <small class="muted">${sGot}/${MILESTONES.length}</small></h2>
+      <p class="muted">Za každý míľnik dní čítania v rade. Ostanú ti, aj keď sa séria preruší. Teraz: ${nDni(st.cur)} v rade, najdlhšia ${nDni(st.best)}.</p>
+      ${badgesHTML(st)}
+    </section>
+    <section class="section card" aria-labelledby="h-bb"><h2 id="h-bb">Prečítané knihy <small class="muted">${bGot}/${BOOK_MS.length}</small></h2>
+      <p class="muted">Rátajú sa všetky knihy na polici Prečítané. Zatiaľ ${nBooks}.</p>
+      ${badgeGroup(BOOK_MS, nBooks, BOOK_NAMES, (m) => (m >= 50 ? "gold" : m >= 10 ? "silver" : "bronze"), (m) => plural(m, "kniha", "knihy", "kníh"), "kníh")}
+    </section>
+    <section class="section card" aria-labelledby="h-bp"><h2 id="h-bp">Prečítané strany <small class="muted">${pGot}/${PAGE_MS.length}</small></h2>
+      <p class="muted">Súčet strán dočítaných kníh. Zatiaľ ${nStran(nPages)}.</p>
+      ${badgeGroup(PAGE_MS, nPages, PAGE_NAMES, (m) => (m >= 50000 ? "gold" : m >= 10000 ? "silver" : "bronze"), () => "strán", "strán")}
+    </section>`;
 }
 
 function renderQuotes() {
@@ -2477,7 +2520,10 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Spoločná databáza kníh${adminPending ? ` (${adminPending})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button></div>`
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Spoločná databáza kníh${adminPending ? ` (${adminPending})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button></div>${isAdmin ? `
+        <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
+          <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
+          <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
           : `<p class="muted">Knihy sa teraz ukladajú iba v tomto prehliadači. Prihlasovanie (aby si mala knihy aj v mobile a mohli ho používať kamošky) zapneš podľa návodu v súbore README.</p>`}
       </div>
       <div class="block card">
@@ -2498,6 +2544,18 @@ function openSettings() {
   $("#jkSw", d).onchange = (e) => { s.joker = e.target.checked; save(); render(); };
   const cs = $("[data-closeset]", d); if (cs) cs.addEventListener("click", () => d.close());
   const lo = $("#logoutBtn", d); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $$("[data-grant]", d).forEach((bt) => (bt.onclick = async () => {
+    const msg = $("#grantMsg", d);
+    bt.disabled = true;
+    try {
+      const { data, error } = await sb.rpc("admin_grant_credits", { p_amount: +bt.dataset.grant });
+      if (error) { msg.textContent = fnMissing(error) ? "Najprv spusti v Supabase súbor admin-kredity.sql." : "Nepodarilo sa: " + error.message; return; }
+      if (data.error) { msg.textContent = data.error === "not_admin" ? "Tento účet nie je správkyňa." : "Nepodarilo sa (" + data.error + ")."; return; }
+      applyCredits(data); updateCoins(); if ($("#shopDlg").open) paintShop();
+      msg.textContent = `Hotovo. Teraz máš ${nKreditov(data.balance || 0)}.`;
+    } catch (e) { msg.textContent = "Nepodarilo sa spojiť so serverom."; }
+    finally { bt.disabled = false; }
+  }));
   const json = () => JSON.stringify({ app: "zalozka", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
   $("#expBtn", d).onclick = () => {
     const a = document.createElement("a");
@@ -2780,9 +2838,9 @@ const DEMO_SHELF = [
 ];
 function demoShelfHTML() {
   const items = DEMO_SHELF.map(([kind, ...a]) => {
-    if (kind === "deco") { const it = DECOR[a[0]]; return `<div class="sb deco" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body"><img src="${decorImg(a[0])}" alt=""></span></div>`; }
+    if (kind === "deco") { const it = DECOR[a[0]]; return `<div class="sb deco" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(a[0])}" alt=""></span></div>`; }
     const [title, author, w, hf, bg, ink, v, reading] = a;
-    return `<div class="sb" style="--hf:${hf}">${reading ? `<span class="bm"></span>` : ""}<span class="sb-body spine v${v}${w < 36 ? " thin" : ""}" style="--w:${w};--c:${bg};--ink:${ink}"><span class="sp-t"><span>${esc(title)}</span></span><span class="sp-a">${esc(author)}</span><span class="sp-logo"></span></span></div>`;
+    return `<div class="sb" style="--hf:${hf}">${reading ? `<span class="bm"></span>` : ""}<span class="sb-body spine v${v}${spineCls(title, w, ink)}" style="--w:${w};--c:${bg};--ink:${ink};--af:${authorFit(author, w)}"><span class="sp-t"><span>${esc(title)}</span></span><span class="sp-a">${esc(author)}</span><span class="sp-logo"></span></span></div>`;
   }).join("");
   return `<figure class="demo-shelf">
       <div class="case view-spines" data-wood="dub" aria-hidden="true" inert>
