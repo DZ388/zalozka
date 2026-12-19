@@ -2848,7 +2848,7 @@ const DEMO_SHELF = [
 ];
 function demoShelfHTML() {
   const items = DEMO_SHELF.map(([kind, ...a]) => {
-    if (kind === "deco") { const it = DECOR[a[0]]; return `<div class="sb deco" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(a[0])}" alt=""></span></div>`; }
+    if (kind === "deco") { const it = DECOR[a[0]]; return `<div class="sb deco" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body" style="--src:url('${decorImg(a[0])}')"><img src="${decorImg(a[0])}" alt=""></span></div>`; }
     const [title, author, w, hf, bg, ink, v, reading] = a;
     return `<div class="sb" style="--hf:${hf}">${reading ? `<span class="bm"></span>` : ""}<span class="sb-body spine v${v}${spineCls(title, w, ink)}" style="--w:${w};--c:${bg};--ink:${ink};--af:${authorFit(author, w)}"><span class="sp-t"><span>${esc(title)}</span></span><span class="sp-a">${esc(author)}</span><span class="sp-logo"></span></span></div>`;
   }).join("");
