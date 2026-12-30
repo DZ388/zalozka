@@ -54,6 +54,11 @@ V Knižnici ťukni na **Zdieľať poličku**, v Štatistikách na **Zdieľať ro
 - Na mobile sa obrázok pošle tlačidlom **Zdieľať** priamo do Instagramu či WhatsAppu, na počítači sa uloží.
 - Kreslí sa v prehliadači (`share.js`), v Supabase netreba nič spúšťať. Obálky z Google Books a obalkyknih.cz idú cez verejný prevodník obrázkov wsrv.nl, lebo ich servery inak nedovolia obálku do obrázka vložiť. Prevodník dostane len adresu obálky. Keď nefunguje, kniha má nakreslenú obálku s názvom.
 
+## Ukážka bez účtu
+Na úvode aj na prihlásení je **Vyskúšať bez účtu**. Otvorí appku so 6 ukážkovými knihami a dekoráciami a hore stále drží pásik, že ide o ukážku. Inak sa bez prihlásenia dnu nedá dostať.
+- Ukážka je uložená len v prehliadači (`zalozka:ukazka`). Po prihlásení sa do účtu presunú iba knihy, ktoré si človek pridal sám. Ukážkové knihy, dekorácie a odznaky sa neprenášajú.
+- Ukážkové knihy sú v `app.js`, funkcia `demoState`.
+
 ## Odporučiť knihu
 V detaile knihy ťukni na **Odporučiť knihu**.
 - **Priamo v appke** (obaja máte účet): vyber niekoho z priateľov alebo napíš jeho prihlasovací e-mail. Kniha sa ukáže na úvode v časti „Odporúčania pre teba“. Appka si e-mail zapamätá, nabudúce stačí ťuknúť.
