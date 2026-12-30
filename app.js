@@ -28,6 +28,12 @@ const GENRES = {
   darkromance: { name: "Dark romance", sub: "Tmavá ruža a svetlo sviečok" },
   detective: { name: "Detektívka", sub: "Nočná ulica, dážď a noir" },
   horror: { name: "Horor", sub: "Dom v hmle, zjavenia a búrka" },
+  scifi: { name: "Sci-fi", sub: "Okno vesmírnej lode a hviezdy" },
+  historical: { name: "Historický román", sub: "Zámocká knižnica a sviečky" },
+  academia: { name: "Dark academia", sub: "Dážď na oknách, zelená lampa" },
+  mythology: { name: "Mytológia", sub: "Chrám pri mori a západ slnka" },
+  youngadult: { name: "Young adult", sub: "Svetielka, polaroidy, mesto" },
+  adventure: { name: "Dobrodružné", sub: "Kajuta, mapy a lampáš" },
 };
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -405,6 +411,12 @@ const TAGLINES = {
   detective: "Stopy vedú k ďalšej kapitole. Pokračujeme vo vyšetrovaní?",
   horror: "Zhasni svetlo… a čítaj ďalej, ak sa odvážiš.",
   darkromance: "Niektoré lásky bolia. A práve tie sa najlepšie čítajú.",
+  scifi: "Kurz je nastavený. Na ktorú planétu dnes pristaneme?",
+  historical: "Sviečky horia. Do ktorého storočia sa dnes vrátime?",
+  academia: "Vonku prší, lampa svieti. Ideálny večer na ďalšiu kapitolu.",
+  mythology: "Bohovia majú svoje príbehy. Ktorý si vypočuješ dnes?",
+  youngadult: "Ešte jedna kapitola a ideš spať. Sľubuješ?",
+  adventure: "Mapa je rozprestretá, vietor fúka. Vyplávame?",
 };
 
 function renderHome() {
@@ -1111,7 +1123,7 @@ function commitMove(id, zoneEl, fromZone) {
 const PENCIL = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-9.5a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6 2.8 2.8z" fill="currentColor"/></svg>';
 const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>';
 // drevo a farby skriniek (fotky dreva Poly Haven CC0; farebné = natreté bielené drevo)
-const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"]];
+const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"], ["zamocke", "Zámocké drevo"], ["zelena", "Tmavozelená"], ["breza", "Svetlá breza"], ["lodne", "Lodné dosky"], ["kov", "Tmavý kov"], ["mramor", "Mramor"]];
 // dekorácie: fotorealistické rendery 3D skenov Poly Haven (CC0) v img/dekor/
 // n = názov, c = kategória, p = cena (platí cenník v databáze), h = výška voči knihe, a = pomer šírka/výška obrázka
 const DECOR = {
@@ -1149,6 +1161,12 @@ const DECOR = {
   "lupa": { n: "Lupa a fajka", c: "Podľa žánru", p: 800, h: 0.36, a: 1.98, g: "detektívka" },
   "lebka": { n: "Lebka so sviečkou", c: "Podľa žánru", p: 900, h: 0.78, a: 0.903, fx: "flame", g: "horor" },
   "ruza": { n: "Ruža pod sklom", c: "Podľa žánru", p: 1100, h: 1.0, a: 0.607, g: "romantika" },
+  "planeta": { n: "Planéta s prstencom", c: "Podľa žánru", p: 1000, h: 0.86, a: 1.177, g: "sci-fi" },
+  "koruna": { n: "Kráľovská koruna", c: "Podľa žánru", p: 1200, h: 0.6, a: 1.24, g: "historický román" },
+  "lampa-zelena": { n: "Zelená študovňová lampa", c: "Podľa žánru", p: 1000, h: 0.84, a: 1.037, g: "dark academia" },
+  "amfora": { n: "Grécka amfora", c: "Podľa žánru", p: 900, h: 1.0, a: 0.547, g: "mytológia" },
+  "fotoaparat": { n: "Instantný foťák", c: "Podľa žánru", p: 800, h: 0.6, a: 1.133, g: "young adult" },
+  "kompas": { n: "Mosadzný kompas", c: "Podľa žánru", p: 700, h: 0.62, a: 0.673, g: "dobrodružné" },
 };
 const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Zvieratká", "Podľa žánru", "Ostatné"];
 const decorImg = (item) => `img/dekor/${item}.webp?v=1`;
@@ -3032,7 +3050,7 @@ function openSettings() {
         <div class="row"><button class="btn ghost" id="expBtn">Stiahnuť zálohu</button><button class="btn ghost" id="copyBtn">Kopírovať ako text</button>
         <label class="btn ghost">Obnoviť zo zálohy<input type="file" accept="application/json,.json" id="impIn" class="sr"></label></div>
       </div>
-      <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>, Unsplash (licencia Unsplash).</p>
+      <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>${ZScenes.PHOTOS[s.genre].more ? `, <a href="${ZScenes.PHOTOS[s.genre].more.page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].more.desc}</a>` : ""}, Unsplash (licencia Unsplash).</p>
     </div>`;
   $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; if (visit) visit.genre = null; save(); applyTheme(); openSettings(); render(); }));
   const ms = $("#modeSel", d); if (ms) ms.onchange = () => { s.mode = ms.value; save(); applyTheme(); };

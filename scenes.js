@@ -11,7 +11,16 @@
     detective: { id: "photo-1759423743841-16e619f3b419", page: "https://unsplash.com/photos/cobblestone-street-with-dramatic-shadows-at-night-v0A1Zn8iDDs", desc: "Mokrá dláždená ulica v noci" },
     horror: { id: "photo-1481018085669-2bc6e4f00eed", page: "https://unsplash.com/photos/person-walking-towards-house-z9hvkSDWMIM", desc: "Dom v nočnej hmle" },
     neutral: { id: "photo-1524995997946-a1c2e315a42f", page: "https://unsplash.com/photos/books-on-brown-wooden-shelf-2JIvboGLeho", desc: "Knižnica plná kníh" },
+    // ar = výška/šírka fotky, x/y = na ktorú časť sa pozerať, keď sa fotka nezmestí celá (0–1)
+    scifi: { id: "photo-1534996858221-380b92700493", ar: .625, x: .5, y: .5, page: "https://unsplash.com/photos/outer-space-photography-of-earth-t7EL2iG3jMc", desc: "Zem z obežnej dráhy", more: { page: "https://unsplash.com/photos/the-stars-and-galaxy-as-seen-from-rocky-mountain-national-park-4dpAqfTbvKA", desc: "Mliečna cesta" } },
+    historical: { id: "photo-1521920592574-49e0b121c964", ar: .6667, x: .55, y: .3, page: "https://unsplash.com/photos/brown-and-blue-desk-globe-in-library-BpbkLACP64M", desc: "Baroková knižnica s glóbusmi" },
+    academia: { id: "photo-1762857995550-1fc51c8fbf2d", ar: 1.5, x: .45, y: .4, page: "https://unsplash.com/photos/wooden-library-tables-and-chairs-with-green-lamps-_yMstyP_W9U", desc: "Študovňa so zelenými lampami" },
+    mythology: { id: "photo-1520283451192-c3b05d7db25b", ar: .6667, x: .4, y: .35, page: "https://unsplash.com/photos/white-concrete-temple-frame-near-body-of-water-3qPfYTosbWE", desc: "Poseidónov chrám pri západe slnka" },
+    youngadult: { id: "photo-1786520809454-f2a77271d908", ar: .5625, x: .5, y: .5, page: "https://unsplash.com/photos/city-skyline-view-through-window-Malq0qB8028", desc: "Izba s výhľadom na večerné mesto" },
+    adventure: { id: "photo-1791192777011-787017bf3b72", ar: .625, x: .68, y: .5, page: "https://unsplash.com/photos/naval-cannon-and-desk-in-cabin-NBF32XEUiI8", desc: "Kajuta na starej lodi" },
   };
+  const STARS = "photo-1465101162946-4377e57745c3";
+  const fullUrl = (id, w) => `https://images.unsplash.com/${id}?auto=format&w=${w}&q=72`;
   const photoUrl = (g, w) => `https://images.unsplash.com/${PHOTOS[g].id}?auto=format&fit=crop&w=${w}&q=72`;
 
   // Realistic dragon: 3D render (CC0 model by Grab3D) baked into an 8-frame wing-beat sprite (img/drak.webp)
@@ -27,6 +36,19 @@
   const calm = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   let raf = 0;
 
+  // dlaždica s hviezdami, ktorá sa pomaly posúva za oknom lode
+  function starTile(n, size) {
+    const c = document.createElement("canvas"); c.width = c.height = 700;
+    const g = c.getContext("2d");
+    for (let i = 0; i < n; i++) {
+      const x = rnd(12, 688), y = rnd(12, 688), r = rnd(.35, 1) * size, a = rnd(.45, 1);
+      const q = g.createRadialGradient(x, y, 0, x, y, r * 4);
+      q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(.22, `rgba(${i % 3 ? "205,222,255" : "255,226,196"},${a * .6})`); q.addColorStop(1, "rgba(160,190,255,0)");
+      g.fillStyle = q; g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    }
+    return c.toDataURL();
+  }
+
   function build(genre) {
     const s = document.getElementById("scene");
     if (!s || !PHOTOS[genre]) return;
@@ -34,13 +56,30 @@
     cancelAnimationFrame(raf);
     const W = innerWidth, H = innerHeight, small = W < 600;
     const w = small ? 1000 : Math.min(2400, Math.ceil(W * (devicePixelRatio || 1) / 200) * 200);
-    const photo = el("photo");
-    const img = new Image();
-    img.onload = () => photo.classList.add("ready");
-    img.referrerPolicy = "no-referrer";
-    img.src = photoUrl(genre, w);
-    photo.style.backgroundImage = `url("${img.src}")`;
-    s.appendChild(photo);
+    const P = PHOTOS[genre];
+    let stage = null; // nové témy: fotka má pevný pomer strán, aby efekty sedeli presne na oknách a lampách
+    const pic = (host, cls, url) => {
+      const d = el(cls), img = new Image();
+      img.onload = () => d.classList.add("ready");
+      img.referrerPolicy = "no-referrer";
+      img.src = url;
+      d.style.backgroundImage = `url("${url}")`;
+      host.appendChild(d);
+      return d;
+    };
+    if (P.ar) {
+      const sw = Math.ceil(Math.max(W * 1.06, (H * 1.06) / P.ar)), sh = Math.ceil(sw * P.ar);
+      stage = el("stage", `width:${sw}px;height:${sh}px;left:${Math.round((W - sw) * P.x)}px;top:${Math.round((H - sh) * P.y)}px`);
+      s.appendChild(stage);
+      const pw = Math.min(2400, Math.max(1000, Math.ceil(sw * Math.min(2, devicePixelRatio || 1) / 200) * 200));
+      if (genre === "scifi") {
+        pic(stage, "photo sky", fullUrl(STARS, pw));
+        const far = el("starfield"), near = el("starfield near");
+        far.style.backgroundImage = `url(${starTile(90, .9)})`; near.style.backgroundImage = `url(${starTile(16, 1.7)})`;
+        stage.append(far, near);
+      }
+      pic(stage, "photo", fullUrl(P.id, pw));
+    } else pic(s, "photo", photoUrl(genre, w));
     s.appendChild(el("shade"));
 
     const fog = (n, op) => { for (let i = 0; i < n; i++) s.appendChild(el("mist", `top:${rnd(10, 75)}%;opacity:${op};animation-duration:${rnd(50, 90)}s;animation-delay:-${rnd(0, 60)}s;animation-direction:${i % 2 ? "reverse" : "normal"}`)); };
@@ -91,6 +130,70 @@
       s.appendChild(el("lightning"));
     }
 
+    const motes = (n, cls) => { for (let i = 0; i < n; i++) s.appendChild(el("mote " + cls, `left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;--dx:${rnd(-70, 70)}px;--dy:${rnd(-90, 30)}px;--sz:${rnd(1.5, 4)}px;opacity:${rnd(.25, .8)};animation-duration:${rnd(12, 26)}s;animation-delay:-${rnd(0, 26)}s`)); };
+    // svetlo presne na mieste fotky (v % javiska)
+    const lamp = (x, y, sz, cls = "") => stage.appendChild(el("lampglow " + cls, `left:${x}%;top:${y}%;width:${sz}%;animation-delay:-${rnd(0, 5)}s`));
+
+    if (genre === "scifi") {
+      stage.appendChild(el("shooting"));
+      stage.appendChild(el("shipframe"));
+    }
+
+    if (genre === "historical") {
+      stage.appendChild(el("rays"));
+      lamp(41.5, 8.5, 16); lamp(50, 24, 12); lamp(68, 16, 9); lamp(50.5, 46, 9);
+      motes(small ? 26 : 60, "gold");
+      s.appendChild(el("candles", "", "<i></i>"));
+      s.appendChild(el("candlelight"));
+    }
+
+    if (genre === "academia") {
+      for (const k of ["l", "r"]) {
+        const win = el("rainwin " + k);
+        for (let i = 0; i < (small ? 26 : 46); i++)
+          win.appendChild(el("rain", `left:${rnd(-5, 112)}%;height:${rnd(30, 80)}px;opacity:${rnd(.25, .6)};animation-duration:${rnd(.55, 1)}s;animation-delay:-${rnd(0, 1)}s`));
+        for (let i = 0; i < (small ? 7 : 14); i++)
+          win.appendChild(el("trickle", `left:${rnd(2, 96)}%;--h:${rnd(18, 60)}px;animation-duration:${rnd(7, 16)}s;animation-delay:-${rnd(0, 16)}s`));
+        stage.appendChild(win);
+      }
+      stage.appendChild(el("exitsign"));
+      lamp(40.8, 55.6, 34, "desk"); lamp(71.8, 54.6, 26, "desk");
+      motes(small ? 8 : 18, "gold");
+    }
+
+    if (genre === "mythology") {
+      stage.appendChild(el("sunglow"));
+      const sea = el("sea");
+      for (let i = 0; i < (small ? 26 : 50); i++)
+        sea.appendChild(el("glint", `left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;width:${rnd(4, 16)}px;animation-duration:${rnd(1.6, 4)}s;animation-delay:-${rnd(0, 4)}s`));
+      stage.appendChild(sea);
+      motes(small ? 14 : 32, "gold");
+    }
+
+    if (genre === "youngadult") {
+      const city = el("city");
+      for (let i = 0; i < (small ? 22 : 40); i++)
+        city.appendChild(el("citylight", `left:${rnd(0, 100)}%;top:${rnd(20, 100)}%;--sz:${rnd(1.5, 3.5)}px;animation-duration:${rnd(2.5, 7)}s;animation-delay:-${rnd(0, 7)}s${i % 5 ? "" : ";background:#ffc0d8"}`));
+      stage.appendChild(city);
+      s.appendChild(el("fairy"));
+      const pics = [["mythology", -5], ["fantasy", 4], ["romance", -3], ["scifi", 5], ["neutral", -4], ["darkromance", 3]];
+      ["left", "right"].forEach((side, k) => {
+        const line = el("polaroids " + side);
+        pics.slice(k * 3, k * 3 + 3).forEach(([g, r], i) => line.appendChild(el("polaroid", `--r:${r}deg;animation-delay:-${rnd(0, 6)}s;animation-duration:${rnd(5, 8)}s`, `<i></i><img src="${photoUrl(g, 240)}&h=240" alt="" referrerpolicy="no-referrer">`)));
+        s.appendChild(line);
+      });
+      for (let i = 0; i < (small ? 6 : 12); i++)
+        s.appendChild(el("bokeh warm", `left:${rnd(-5, 100)}%;top:${rnd(-5, 60)}%;--sz:${rnd(30, 90)}px;--dx:${rnd(-40, 40)}px;--dy:${rnd(-40, 40)}px;animation-duration:${rnd(14, 26)}s;animation-delay:-${rnd(0, 26)}s`));
+    }
+
+    if (genre === "adventure") {
+      stage.classList.add("sway");
+      lamp(75.7, 24.8, 22);
+      stage.appendChild(el("caustics"));
+      s.appendChild(el("lantern", "", "<i></i>"));
+      motes(small ? 10 : 24, "gold");
+    }
+
     if (genre === "neutral") {
       s.appendChild(el("sunbeam"));
       for (let i = 0; i < (small ? 12 : 26); i++)
@@ -110,13 +213,23 @@
       c.appendChild(el("dragon pass", "", DRAGON));
     } else if (genre === "romance" || genre === "darkromance") {
       for (let i = 0; i < 70; i++) c.appendChild(el("petal real shower" + (genre === "darkromance" ? " dark" : ""), `left:${rnd(0, 100)}%;--dx:${rnd(-160, 160)}px;animation-duration:${rnd(2.5, 4)}s;animation-delay:${rnd(0, 1)}s;--sz:${rnd(14, 26)}px`));
+    } else if (genre === "scifi") {
+      c.appendChild(el("glowflash white"));
+      for (let i = 0; i < 90; i++) c.appendChild(el("warp", `--a:${rnd(0, 360)}deg;--l:${rnd(60, 220)}px;animation-delay:${rnd(0, .9)}s`));
+    } else if (genre === "historical" || genre === "academia") {
+      for (let i = 0; i < 34; i++) c.appendChild(el("page", `left:${rnd(0, 100)}%;--dx:${rnd(-160, 160)}px;--sz:${rnd(26, 52)}px;animation-duration:${rnd(2.6, 4)}s;animation-delay:${rnd(0, .9)}s`));
+    } else if (genre === "mythology") {
+      c.appendChild(el("glowflash gold"));
+      for (let i = 0; i < 80; i++) c.appendChild(el("spark", `left:${rnd(20, 80)}%;top:${rnd(40, 70)}%;--dx:${rnd(-W * .5, W * .5)}px;--dy:${rnd(-460, 80)}px;animation-delay:${rnd(0, .6)}s;--sz:${rnd(3, 7)}px`));
+    } else if (genre === "adventure") {
+      for (let i = 0; i < 60; i++) c.appendChild(el("doubloon", `left:${rnd(0, 100)}%;--dx:${rnd(-90, 90)}px;--sz:${rnd(16, 30)}px;animation-delay:${rnd(0, .9)}s`));
     } else if (genre === "detective") {
       c.appendChild(el("case-closed", "", "PRÍPAD UZAVRETÝ"));
     } else if (genre === "horror") {
       c.appendChild(el("glowflash white"));
       c.appendChild(el("apparition big"));
     } else {
-      const cols = ["#e8483b", "#263b5e", "#f2a516", "#3fa37a", "#6c8ee0"];
+      const cols = genre === "youngadult" ? ["#ff9ec4", "#ffd48a", "#a9b8ff", "#9be3d2", "#fff3dc"] : ["#e8483b", "#263b5e", "#f2a516", "#3fa37a", "#6c8ee0"];
       for (let i = 0; i < 60; i++)
         c.appendChild(el("confetti", `left:${rnd(0, 100)}%;background:${cols[i % 5]};--dx:${rnd(-120, 120)}px;animation-delay:${rnd(0, .8)}s;border-radius:${i % 2 ? "50%" : "2px"}`));
     }
