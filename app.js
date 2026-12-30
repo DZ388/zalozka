@@ -4002,7 +4002,9 @@ async function removeMyFiles() {
   }
 }
 function openDeleteAccount() {
-  const d = $("#miniDlg"), email = user.email, byPw = providers().includes("email") || !providers().length;
+  const d = $("#miniDlg"), email = user.email;
+  // účet len cez Google heslo nemá: potvrdí sa napísaním slova
+  const provs = (user.app_metadata || {}).providers || [], noPw = provs.length > 0 && !provs.includes("email");
   $("#setDlg").close();
   d.setAttribute("aria-label", "Zmazať účet");
   d.innerHTML = `<form method="dialog" class="sheet-head"><h2>Zmazať účet</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
@@ -4010,18 +4012,18 @@ function openDeleteAccount() {
       <p>Natrvalo sa zmaže <b>${nKnih(state.books.length)}</b>, poznámky, citáty, kredity, dekorácie, priateľky aj správy. Správy zmiznú aj tým, s ktorými si si písala. <b>Vrátiť sa to nedá.</b></p>
       <p class="hint">Ak si knihy chceš nechať, najprv si ich stiahni v Nastavenia → Záloha.</p>
       <input type="email" value="${esc(email)}" autocomplete="username" hidden>
-      ${byPw ? `<label>Potvrď heslom<input type="password" name="pw" autocomplete="current-password" required></label>`
-        : `<label>Na potvrdenie napíš svoj e-mail (${esc(email)})<input type="text" name="confirm" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>`}
+      ${noPw ? `<label>Na potvrdenie napíš ZMAZAŤ<input name="word" autocomplete="off" autocapitalize="characters" required></label>` : `<label>Potvrď heslom<input type="password" name="pw" autocomplete="current-password" required></label>`}
       <button class="btn danger" style="width:100%">Natrvalo zmazať účet</button><p class="hint warn" role="alert" id="delMsg"></p>
     </form>`;
   d.showModal();
   $("#delForm", d).onsubmit = async (e) => {
     e.preventDefault();
     const msg = $("#delMsg", d), btn = e.target.querySelector("button");
-    if (!byPw && String(new FormData(e.target).get("confirm")).trim().toLowerCase() !== email.toLowerCase()) { msg.textContent = "E-mail sa nezhoduje."; return; }
     btn.disabled = true; msg.textContent = "Chvíľku…";
     try {
-      const { error: bad } = !byPw ? {} : await sb.auth.signInWithPassword({ email, password: String(new FormData(e.target).get("pw")) });
+      const f = new FormData(e.target);
+      if (noPw && fold(String(f.get("word")).trim()) !== "zmazat") { msg.textContent = "Napíš presne slovo ZMAZAŤ."; btn.disabled = false; return; }
+      const { error: bad } = noPw ? {} : await sb.auth.signInWithPassword({ email, password: String(f.get("pw")) });
       if (bad) { msg.textContent = /Invalid login/i.test(bad.message) ? "Nesprávne heslo." : OFFLINE_MSG; btn.disabled = false; return; }
       clearTimeout(saveTimer);
       await removeMyFiles();
