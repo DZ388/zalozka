@@ -482,7 +482,7 @@ function renderHome() {
     ${reading.length ? `<div class="reading-list">${reading.slice(0, 6).map(readingCard).join("")}</div>` : `
       <div class="empty"><h3>${state.books.length ? "Momentálne nič nečítaš" : "Tvoja polička je zatiaľ prázdna"}</h3>
       <p>${state.books.length ? "Vyber si niečo z poličky Chcem si prečítať, alebo pridaj novú knihu." : "Vyhľadaj prvú knihu podľa názvu alebo naskenuj čiarový kód."}</p>
-      <button class="btn" data-act="add">Pridať knihu</button></div>`}
+      <div class="row" style="justify-content:center"><button class="btn" data-act="add">Pridať knihu</button>${state.books.length ? "" : `<button class="btn ghost" data-act="goodreads">Preniesť z Goodreads</button>`}</div></div>`}
   </section>
 
   ${q ? `<section class="section" aria-labelledby="h-q"><h2 id="h-q" class="sr">Citát dňa</h2>
@@ -998,7 +998,7 @@ function renderLibrary() {
   $("#main").innerHTML = `
     <div class="lib-top">
       <h1>Moja knižnica</h1>
-      <div class="lib-shop"><button type="button" class="btn small" data-act="shop">Obchod s dekoráciami</button></div>
+      <div class="lib-shop">${state.books.length ? `<button type="button" class="btn ghost small" data-act="share">${SHAREICO} Zdieľať poličku</button>` : ""}<button type="button" class="btn small" data-act="shop">Obchod s dekoráciami</button></div>
     </div>
     ${creditsNote()}
     <div class="shelf-tabs" role="group" aria-label="Polička">
@@ -1031,7 +1031,7 @@ function renderLibrary() {
         ${zoneHTML("c:" + c.id, filt(zoneBooks("c:" + c.id, sorter)), f ? "Nič som tu nenašla" : "Prázdna skrinka – pretiahni sem knihy alebo dekorácie", showDecor)}
       </section></div>`).join("")}
     ${all && !f ? `<div class="add-case"><button type="button" class="btn ghost" data-act="case-new">${PLUS} Pridať skrinku</button><span class="muted">Skrinky sú zadarmo. Môžeš si do nich uložiť napríklad srdcovky alebo celú sériu.</span></div>` : ""}
-    ${state.books.length ? "" : `<div class="empty"><h3>Knižnica je zatiaľ prázdna</h3><p>Pridaj prvú knihu a postaví sa na policu.</p><button class="btn" data-act="add">Pridať knihu</button></div>`}
+    ${state.books.length ? "" : `<div class="empty"><h3>Knižnica je zatiaľ prázdna</h3><p>Pridaj prvú knihu a postaví sa na policu.</p><div class="row" style="justify-content:center"><button class="btn" data-act="add">Pridať knihu</button><button class="btn ghost" data-act="goodreads">Preniesť z Goodreads</button></div></div>`}
     ${all && !f ? notesHTML(false) : ""}
     <div id="dndLive" class="sr" aria-live="polite"></div>`;
   const inp = $("#libq");
@@ -1250,6 +1250,7 @@ function commitMove(id, zoneEl, fromZone) {
 
 /* ---------- skrinky, dekorácie a kredity ---------- */
 const PENCIL = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-9.5a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6 2.8 2.8z" fill="currentColor"/></svg>';
+const SHAREICO = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 2l5 5-1.4 1.4L13 5.8V15h-2V5.8L8.4 8.4 7 7zM5 11h3v2H6v7h12v-7h-2v-2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" fill="currentColor"/></svg>';
 const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>';
 // drevo a farby skriniek (fotky dreva Poly Haven CC0; farebné = natreté bielené drevo)
 const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"], ["zamocke", "Zámocké drevo"], ["zelena", "Tmavozelená"], ["breza", "Svetlá breza"], ["lodne", "Lodné dosky"], ["kov", "Tmavý kov"], ["mramor", "Mramor"], ["zrub", "Zrubové drevo"], ["kaviaren", "Kaviarenské drevo"], ["machove", "Machové drevo"], ["naplavene", "Biele naplavené drevo"], ["medove", "Medové drevo"]];
@@ -1760,7 +1761,7 @@ function renderStats() {
 
   $("#main").innerHTML = `
     <div class="section-head"><h1 style="margin:0">Štatistiky</h1>
-      <label class="row" style="font-weight:600">Rok <select id="yearSel" style="width:auto">${[...years].sort((a, b) => b - a).map((y) => `<option ${y === statYear ? "selected" : ""}>${y}</option>`).join("")}</select></label></div>
+      <div class="row">${done.length ? `<button type="button" class="btn small" data-act="share-year">${SHAREICO} Zdieľať rok ${statYear}</button>` : ""}<label class="row" style="font-weight:600">Rok <select id="yearSel" style="width:auto">${[...years].sort((a, b) => b - a).map((y) => `<option ${y === statYear ? "selected" : ""}>${y}</option>`).join("")}</select></label></div></div>
     <div class="kpis">
       <div class="stat"><b>${done.length}</b><span>${plural(done.length, "prečítaná kniha", "prečítané knihy", "prečítaných kníh")}</span></div>
       <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>prečítaných strán</span></div>
@@ -1790,6 +1791,138 @@ function renderStats() {
       ${longest && longest.pages ? `<div class="card"><h3>Najhrubšia kniha</h3><p><b>${esc(longest.title)}</b><br><span class="muted">${nStran(longest.pages)}</span></p></div>` : ""}
     </div>` : ""}`;
   $("#yearSel").onchange = (e) => { statYear = +e.target.value; renderStats(); $("#yearSel").focus(); };
+}
+
+/* ---------- obrázok na zdieľanie (kreslí share.js) ---------- */
+function shareTheme() {
+  const root = document.documentElement, cs = getComputedStyle(root), v = (n) => cs.getPropertyValue(n).trim();
+  return { bg: v("--bg"), ink: v("--ink"), accent: v("--accent"), brand: v("--brand"), head: v("--font-head"), body: v("--font-body"), light: cs.colorScheme === "light" };
+}
+// drevo skrinky podľa CSS, aby obrázok vyzeral ako knižnica v appke
+function shareWood(wood) {
+  const el = document.createElement("div");
+  el.className = "case"; el.dataset.wood = wood; el.hidden = true;
+  document.body.append(el);
+  const cs = getComputedStyle(el), src = (cs.getPropertyValue("--tex").match(/img\/[\w.-]+/) || [""])[0], dim = cs.getPropertyValue("--dim").trim();
+  el.remove();
+  return { src, dim, light: /biele|ruzova|mramor|breza|naplavene/.test(src) };
+}
+function shareBook(b, view) {
+  const ph = spinePhoto(b), [bg, ink] = spineColors(b);
+  return {
+    kind: "book", title: view === "covers" ? b.title : spineTitle(b.title), author: view === "covers" ? b.authors[0] || "" : (b.authors[0] || "").split(" ").pop(),
+    cover: b.cover || "", hue: hueOf(b.title || "?"), bg, ink, lt: isLightInk(ink), v: hueOf(b.title + "v") % 3, reading: b.shelf === "reading",
+    w: Math.round(Math.max(26, Math.min(60, 18 + (b.pages || 260) / 15))),
+    hf: ph ? 0.9 + (hueOf(b.id) % 11) / 100 : 0.8 + (hueOf(b.id) % 21) / 100,
+    photoSrc: ph ? ph.src : "", r: ph ? ph.r : 0,
+  };
+}
+// jedna polica aj s dekoráciami, v rovnakom poradí ako v knižnici
+function shareZone(z, label, view) {
+  const decos = decorList().filter((d) => d.zone === z && DECOR[d.item]);
+  const flow = decos.filter((d) => !DECOR[d.item].top).sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
+  const deco = (d) => ({ kind: "deco", title: "", author: "", src: decorImg(d.item), h: DECOR[d.item].h, a: DECOR[d.item].a });
+  const items = []; let j = 0;
+  zoneBooks(z, LIB_SORTERS[libSort] || LIB_SORTERS.manual).forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) items.push(deco(flow[j++])); items.push(shareBook(b, view)); });
+  while (j < flow.length) items.push(deco(flow[j++]));
+  const top = decos.find((d) => DECOR[d.item].top);
+  return { label, items, lightsSrc: top ? decorImg(top.item) : "" };
+}
+const SHARE_TITLES = { all: "Moja knižnica", reading: "Práve čítam", want: "Chcem si prečítať", read: "Prečítané" };
+function shareShelfData(which, view) {
+  const c = which.startsWith("c:") ? caseById(which.slice(2)) : null;
+  const zones = which === "all" ? SHELF_ORDER.map((z) => shareZone(z, SHELVES[z], view)).filter((z) => z.items.length) : [shareZone(which, "", view)];
+  const count = zones.reduce((s, z) => s + z.items.filter((i) => i.kind === "book").length, 0);
+  return { kind: "shelf", view, zones, count, title: c ? c.name : SHARE_TITLES[which], sub: nKnih(count), genre: state.settings.genre, theme: shareTheme(), wood: shareWood(c ? c.wood || "dub" : state.settings.mainWood || "auto") };
+}
+function shareYearData(y, view) {
+  const done = finishedIn(y).sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.endDate.localeCompare(a.endDate));
+  const pages = done.reduce((s, b) => s + (b.pages || 0), 0), rated = done.filter((b) => b.rating);
+  const st = streaks(), days = Object.keys(st.info).filter((d) => d.startsWith(String(y)) && st.ok(d)).length;
+  const authors = {};
+  done.forEach((b) => b.authors[0] && (authors[b.authors[0]] = (authors[b.authors[0]] || 0) + 1));
+  const topA = Object.entries(authors).sort((a, b) => b[1] - a[1])[0];
+  const longest = [...done].sort((a, b) => (b.pages || 0) - (a.pages || 0))[0];
+  const best = rated[0];
+  const facts = [];
+  if (best && best.rating >= 4) facts.push([`Najlepšia kniha ${"★".repeat(best.rating)}`, spineTitle(best.title)]);
+  if (topA && topA[1] > 1) facts.push([`Najčítanejší autor / autorka (${topA[1]}×)`, topA[0]]);
+  if (facts.length < 2 && longest && longest.pages && longest !== best) facts.push([`Najhrubšia kniha (${nStran(longest.pages)})`, spineTitle(longest.title)]);
+  const stats = [[String(done.length), plural(done.length, "kniha", "knihy", "kníh")]];
+  if (pages) stats.push([pages.toLocaleString("sk-SK"), plural(pages, "strana", "strany", "strán")]);
+  if (days > 1) stats.push([String(days), `${plural(days, "deň", "dni", "dní")} s knihou`]);
+  if (rated.length) stats.push([(rated.reduce((s, b) => s + b.rating, 0) / rated.length).toFixed(1).replace(".", ",") + " ★", "priemer"]);
+  return { kind: "year", view, year: String(y), title: "Môj čitateľský rok", sub: "", count: done.length, zones: [{ label: "", items: done.map((b) => shareBook(b, view)) }], stats: stats.slice(0, 4), facts, genre: state.settings.genre, theme: shareTheme(), wood: shareWood(state.settings.mainWood || "auto") };
+}
+function openShare(kind) {
+  const d = $("#shareDlg");
+  const years = [...new Set(state.books.filter((b) => b.shelf === "read" && b.endDate).map((b) => +b.endDate.slice(0, 4)))].sort((a, b) => b - a);
+  const has = (z) => zoneBooks(z).length;
+  const shelves = [["all", "Celá knižnica"], ...SHELF_ORDER.map((z) => [z, SHELVES[z]]), ...caseList().map((c) => ["c:" + c.id, c.name])].filter(([z]) => (z === "all" ? SHELF_ORDER.some(has) : has(z)));
+  const opts = [...shelves.map(([z, n]) => ["s:" + z, n]), ...years.map((y) => ["y:" + y, `Zhrnutie roka ${y}`])];
+  if (!opts.length) { toast("Najprv pridaj na poličku aspoň jednu knihu."); return; }
+  let what = kind === "year" ? "y:" + statYear : "s:" + libShelf;
+  if (!opts.some(([v]) => v === what)) {
+    if (kind === "year") { toast(`V roku ${statYear} zatiaľ nemáš dočítanú knihu s dátumom.`); return; }
+    what = opts[0][0];
+  }
+  let view = kind === "year" ? "covers" : shelfView, run = 0, file = null, url = "";
+  const group = (p, label) => { const g = opts.filter(([v]) => v.startsWith(p)); return g.length ? `<optgroup label="${label}">${g.map(([v, n]) => `<option value="${esc(v)}"${v === what ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>` : ""; };
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2 id="shareTitle">Obrázok na zdieľanie</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body share-body">
+      <div class="share-prev" aria-busy="true"><img alt="" hidden><p class="muted" role="status"></p></div>
+      <div class="share-side">
+        <label>Čo má byť na obrázku<select id="shareWhat">${group("s:", "Poličky")}${group("y:", "Zhrnutie roka")}</select></label>
+        <div class="seg" role="group" aria-label="Ako sú knihy uložené">
+          <button type="button" data-sview="spines">Chrbtom</button><button type="button" data-sview="covers">Obálkou</button>
+        </div>
+        <button type="button" class="btn" id="shareGo" disabled hidden>Zdieľať</button>
+        <a class="btn" id="shareSave" aria-disabled="true">Uložiť obrázok</a>
+        <p class="hint">Obrázok má veľkosť na Instagram stories a farby tvojej témy. Vidia ho len tí, ktorým ho pošleš.</p>
+      </div>
+    </div>`;
+  const prev = $(".share-prev", d), img = $("img", prev), msg = $("p", prev), go = $("#shareGo", d), dl = $("#shareSave", d);
+  const free = () => { if (url) URL.revokeObjectURL(url); url = ""; file = null; };
+  const paint = async () => {
+    const me = ++run;
+    $$("[data-sview]", d).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sview === view)));
+    prev.setAttribute("aria-busy", "true"); msg.hidden = false; msg.textContent = "Kreslím obrázok…";
+    go.disabled = true; dl.removeAttribute("href"); dl.setAttribute("aria-disabled", "true");
+    try {
+      const id = what.slice(2), year = what.startsWith("y:");
+      const data = year ? shareYearData(+id, view) : shareShelfData(id, view);
+      const blob = await ZShare.toBlob(await ZShare.draw(data));
+      if (me !== run || !d.open) return;
+      free();
+      const name = `zalozka-${year ? id : fold(data.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "policka"}.jpg`;
+      file = new File([blob], name, { type: "image/jpeg" }); url = URL.createObjectURL(blob);
+      img.src = url; img.hidden = false; img.alt = `Náhľad obrázka: ${year ? `čitateľský rok ${id}` : data.title}, ${nKnih(data.count)}`;
+      msg.hidden = true; msg.textContent = "";
+      dl.href = url; dl.download = name; dl.removeAttribute("aria-disabled");
+      const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      go.hidden = !can; go.disabled = !can; dl.classList.toggle("ghost", can);
+    } catch (e) {
+      console.error(e);
+      if (me === run) { img.hidden = true; msg.hidden = false; msg.textContent = "Obrázok sa nepodarilo nakresliť. Skús to znova."; }
+    }
+    if (me === run) prev.setAttribute("aria-busy", "false");
+  };
+  $("#shareWhat", d).onchange = (e) => {
+    const was = what[0]; what = e.target.value;
+    if (was !== what[0]) view = what[0] === "y" ? "covers" : shelfView; // zhrnutie roka vyzerá najlepšie s obálkami
+    paint();
+  };
+  $$("[data-sview]", d).forEach((b) => (b.onclick = () => { view = b.dataset.sview; paint(); }));
+  go.onclick = async () => {
+    if (!file) return;
+    try { await navigator.share({ files: [file] }); }
+    catch (e) { if (!e || e.name !== "AbortError") toast("Zdieľanie sa nepodarilo. Obrázok si ulož a pridaj ho ručne."); }
+  };
+  dl.onclick = () => { if (dl.href) toast("Obrázok je uložený v stiahnutých súboroch."); };
+  d.onclose = () => { run++; free(); d.innerHTML = ""; };
+  d.showModal();
+  paint();
 }
 
 /* ---------- badges page ---------- */
@@ -3177,6 +3310,11 @@ function openSettings() {
           : `<p class="muted">Knihy sa teraz ukladajú iba v tomto prehliadači. Prihlasovanie (aby si mala knihy aj v mobile a mohli ho používať kamošky) zapneš podľa návodu v súbore README.</p>`}
       </div>
       <div class="block card">
+        <h3>Knihy z Goodreads</h3>
+        <p class="muted">Máš už zoznam kníh na Goodreads? Prenes si ho aj s hodnoteniami.</p>
+        <div class="row"><button class="btn ghost" data-act="goodreads">Import z Goodreads</button></div>
+      </div>
+      <div class="block card">
         <h3>Záloha</h3>
         <p class="muted">Ulož si všetky knihy do súboru, alebo ich obnov zo zálohy.</p>
         <div class="row"><button class="btn ghost" id="expBtn">Stiahnuť zálohu</button><button class="btn ghost" id="copyBtn">Kopírovať ako text</button>
@@ -3230,6 +3368,235 @@ function openSettings() {
     } catch { toast("Tento súbor nie je záloha zo Záložky."); }
   };
   if (!d.open) d.showModal();
+}
+
+/* ---------- import z Goodreads (súbor goodreads_library_export.csv) ----------
+   Prečítané knihy sú pastRead: bez kreditov a bez dňa v sérii. Súkromné poznámky (Private Notes) sa neprenášajú.
+   Goodreads obálky neposiela, preto majú knihy b.findCover = 1 a obálky sa dohľadajú na pozadí (aj po ďalšom otvorení appky). */
+const GR_URL = "https://www.goodreads.com/review/import";
+const GR_SHELVES = [["read", "Prečítané"], ["reading", "Čítam"], ["want", "Chcem si prečítať"], ["dnf", "Možno niekedy (nedočítané)"]];
+let gr = null; // { list, dup, bad, ids } – práve otvorený import
+
+// CSV s úvodzovkami, čiarkami aj novými riadkami vnútri polí; Excel u nás ukladá s bodkočiarkou
+function parseCSV(text) {
+  const head = text.slice(0, (text.indexOf("\n") + 1) || text.length);
+  const sep = [",", ";", "\t"].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+// Goodreads píše 2024/03/17, slovenský Excel z toho spraví 17. 3. 2024; čomu nerozumieme, to radšej vynecháme
+function grDate(s) {
+  s = String(s || "").trim();
+  let m = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/), y, mo, d;
+  if (m) [, y, mo, d] = m;
+  else if ((m = s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/))) [, d, mo, y] = m;
+  else return "";
+  const out = `${y}-${pad(+mo)}-${pad(+d)}`;
+  return ymd(parseD(out)) === out && out <= today() ? out : "";
+}
+function isbn13(s) {
+  const c = cleanIsbn(s);
+  if (c.length !== 10) return isIsbn(c) ? c : "";
+  const x = "978" + c.slice(0, 9);
+  const sum = [...x].reduce((a, n, i) => a + n * (i % 2 ? 3 : 1), 0);
+  return x + ((10 - (sum % 10)) % 10);
+}
+// recenzie sú v HTML; DOMParser nič nespustí a my z neho vezmeme len text
+const grText = (html) => (new DOMParser().parseFromString(String(html || "").replace(/<br\s*\/?>|<\/p>/gi, "\n"), "text/html").body.textContent || "").trim();
+const titleKey = (title, author) => normKey(title) + "|" + (normKey(author).split(" ").pop() || "");
+function grShelf(ex, all, dateRead) {
+  const x = fold(ex).trim();
+  if (x === "read") return "read";
+  if (x === "currently-reading") return "reading";
+  if (x === "to-read") return "want";
+  if (/dnf|not-finish|unfinish|abandon|gave-up|nedocit|paus|on-hold/.test(x)) return "dnf";
+  if (!x) return /(^|,\s*)currently-reading/.test(all) ? "reading" : /(^|,\s*)to-read/.test(all) ? "want" : "read";
+  return dateRead ? "read" : "want"; // vlastná polička, ktorú nepoznáme
+}
+function readGoodreads(text) {
+  const rows = parseCSV(text.replace(/^\uFEFF/, ""));
+  const cols = (rows.shift() || []).map((h) => h.trim().toLowerCase());
+  if (!cols.includes("title") || !cols.includes("author") || !(cols.includes("exclusive shelf") || cols.includes("bookshelves"))) return null;
+  const items = rows.map((r) => {
+    const g = (n) => (r[cols.indexOf(n)] || "").trim();
+    const full = g("title").replace(/\s+/g, " ");
+    if (!full) return null;
+    const end = grDate(g("date read"));
+    const isbn = isbn13(g("isbn13")) || isbn13(g("isbn"));
+    const author = g("author").replace(/\s+/g, " ");
+    return { full, title: full.replace(/\s*\([^()]*#[^()]*\)$/, "") || full, authors: author ? [author] : [], isbn, end, added: grDate(g("date added")),
+      key: "gr:" + (g("book id") || isbn || titleKey(full, author)), pages: Math.max(0, Math.min(20000, Math.round(+g("number of pages")) || 0)),
+      year: (g("year published") || g("original publication year")).slice(0, 5), rating: Math.max(0, Math.min(5, Math.round(+g("my rating")) || 0)),
+      review: grText(g("my review")), shelf: grShelf(g("exclusive shelf"), g("bookshelves"), end) };
+  });
+  const ok = items.filter(Boolean);
+  // sériu „(Séria, #2)“ z názvu vynecháme, len ak by sa potom dve knihy volali rovnako
+  const n = {};
+  ok.forEach((b) => { const k = titleKey(b.title, b.authors[0]); n[k] = (n[k] || 0) + 1; });
+  ok.forEach((b) => { if (n[titleKey(b.title, b.authors[0])] > 1) b.title = b.full; });
+  // čo už na poličkách je, preskočíme a nemeníme
+  const keys = new Set(), isbns = new Set(), titles = new Set();
+  state.books.forEach((b) => { keys.add(b.key); const i = isbn13(b.isbn); if (i) isbns.add(i); titles.add(titleKey(b.title, (b.authors || [])[0])); });
+  const list = ok.filter((b) => {
+    if (keys.has(b.key) || (b.isbn && isbns.has(b.isbn)) || titles.has(titleKey(b.title, b.authors[0])) || titles.has(titleKey(b.full, b.authors[0]))) return false;
+    keys.add(b.key); if (b.isbn) isbns.add(b.isbn);
+    return true;
+  });
+  return { list, dup: ok.length - list.length, bad: items.length - ok.length, total: ok.length };
+}
+function openGoodreads() {
+  gr = null;
+  const d = $("#grDlg");
+  paintGoodreads(`
+    <p>Prenesiem ti knihy, poličky, hodnotenia, recenzie aj dátumy dočítania. Knihy, ktoré už v Záložke máš, ostanú tak, ako sú.</p>
+    <ol class="gr-steps">
+      <li><b>Otvor Goodreads v prehliadači</b> a prihlás sa. V ich mobilnej appke export nie je, najľahšie to pôjde na počítači.
+        <a class="btn ghost small" href="${GR_URL}" target="_blank" rel="noopener">Otvoriť export na Goodreads</a></li>
+      <li><b>Klikni na Export Library</b> a chvíľu počkaj. Objaví sa odkaz na súbor, stiahni ho.</li>
+      <li><b>Vyber ten súbor tu.</b> Volá sa goodreads_library_export.csv. Neotváraj ho predtým v Exceli, vedel by pokaziť čísla ISBN.</li>
+    </ol>
+    <p class="hint warn" id="grErr" role="alert"></p>
+    <label class="btn gr-file">Vybrať súbor z Goodreads<input type="file" id="grIn" class="sr" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain"></label>`);
+  $("#grIn", d).onchange = async (e) => {
+    const f = e.target.files[0], err = $("#grErr", d); if (!f) return;
+    e.target.value = ""; err.textContent = "";
+    try {
+      if (f.size > 30e6) throw 0;
+      const buf = await f.arrayBuffer();
+      let text;
+      try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("windows-1250").decode(buf); }
+      const res = readGoodreads(text);
+      if (!res) throw 0;
+      gr = res; previewGoodreads();
+    } catch (x) { if (x) console.warn(x); err.textContent = "Toto nevyzerá ako súbor z Goodreads. Vyber súbor goodreads_library_export.csv, ktorý si stiahla cez Export Library."; }
+  };
+  if (!d.open) d.showModal();
+}
+function paintGoodreads(body) {
+  $("#grDlg").innerHTML = `<form method="dialog" class="sheet-head"><h2 id="grTitle" tabindex="-1">Import z Goodreads</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form><div class="sheet-body gr">${body}</div>`;
+  $("#grDlg").scrollTop = 0;
+}
+function previewGoodreads() {
+  const d = $("#grDlg"), { list, dup, bad, total } = gr;
+  const skip = dup ? `<p class="muted">${nKnih(dup)} už v Záložke ${plural(dup, "je", "sú", "je")}, ${plural(dup, "tú preskočím", "tie preskočím", "tie preskočím")}.</p>` : "";
+  if (!list.length) {
+    paintGoodreads(`<div class="empty"><h3>${total ? "Všetko už tu máš" : "V súbore nie sú žiadne knihy"}</h3><p>${total ? "Všetky knihy z tohto súboru už v Záložke sú." : "Skús export na Goodreads spustiť ešte raz."}</p><button class="btn" id="grBack">Vybrať iný súbor</button></div>`);
+    $("#grBack", d).onclick = openGoodreads; $("#grTitle", d).focus();
+    return;
+  }
+  const rated = list.filter((b) => b.rating).length, revs = list.filter((b) => b.review).length;
+  paintGoodreads(`
+    <p>Našla som <b>${total === 1 ? "1 knihu" : nKnih(total)}</b>. Čo z toho chceš preniesť?</p>
+    ${skip}
+    <div class="gr-shelves">${GR_SHELVES.map(([k, name]) => { const n = list.filter((b) => b.shelf === k).length; return n ? `<label class="switch"><span>${name}<br><small class="muted" style="font-weight:400">${nKnih(n)}</small></span><input type="checkbox" value="${k}" checked></label>` : ""; }).join("")}</div>
+    ${rated || revs ? `<p class="hint">Spolu s knihami prídu aj hodnotenia (${rated}) a recenzie (${revs}).</p>` : ""}
+    ${bad ? `<p class="hint">Riadky bez názvu knihy som vynechala (${bad}).</p>` : ""}
+    <p class="hint">Prečítané knihy sa započítajú do štatistík a odznakov za knihy. Kredity a dni v sérii za ne nie sú, tie sú len za čítanie v Záložke.</p>
+    <div class="row gr-acts"><button class="btn" id="grGo"></button><button class="btn ghost" id="grBack">Vybrať iný súbor</button></div>`);
+  const picked = () => { const on = new Set($$(".gr-shelves input:checked", d).map((x) => x.value)); return list.filter((b) => on.has(b.shelf)); };
+  const go = $("#grGo", d);
+  const upd = () => { const n = picked().length; go.textContent = n ? `Preniesť ${n === 1 ? "1 knihu" : nKnih(n)}` : "Vyber aspoň jednu poličku"; go.disabled = !n; };
+  $$(".gr-shelves input", d).forEach((x) => (x.onchange = upd));
+  upd();
+  $("#grBack", d).onclick = openGoodreads;
+  go.onclick = () => importGoodreads(picked());
+  $("#grTitle", d).focus();
+}
+function importGoodreads(items) {
+  const d = $("#grDlg"), now = Date.now();
+  const books = items.map((r, i) => {
+    const b = { id: uid(), key: r.key, src: "goodreads", title: r.title, authors: r.authors, cover: "", pages: r.pages, year: r.year, isbn: r.isbn, categories: [], shelf: r.shelf,
+      startDate: r.shelf === "reading" ? today() : "", endDate: "", currentPage: 0, rating: r.rating, review: r.review, quotes: [], log: [],
+      addedAt: (r.added ? parseD(r.added).getTime() : now) - i, findCover: 1 };
+    if (r.shelf === "read") { b.pastRead = true; b.endDate = r.end; b.currentPage = b.pages; }
+    if (r.shelf === "dnf") b.dnf = { at: r.end, ts: b.addedAt, page: 0, prev: "want", caseId: "" };
+    return b;
+  });
+  const ids = new Set(books.map((b) => b.id));
+  state.books.push(...books);
+  save(); render();
+  const reading = books.filter((b) => b.shelf === "reading").length;
+  paintGoodreads(`
+    <div class="gr-done"><h3>Hotovo, ${books.length === 1 ? "pribudla 1 kniha" : books.length < 5 ? `pribudli ${books.length} knihy` : `pribudlo ${books.length} kníh`}</h3>
+      <p class="muted" id="grCovers" aria-live="polite"></p>
+      ${reading ? `<p>Goodreads neposiela stranu, na ktorej si. Pri ${reading === 1 ? "rozčítanej knihe si ju" : "rozčítaných knihách si ju"} nastav cez <b>Zapísať pokrok</b>.</p>` : ""}
+    </div>
+    <div class="row gr-acts"><button class="btn" id="grLib">Pozrieť knižnicu</button><button class="btn ghost" id="grUndo">Vrátiť import späť</button></div>`);
+  $("#grLib", d).onclick = () => { libShelf = "all"; libFilter = ""; d.close(); if (route() === "kniznica") renderLibrary(); else location.hash = "#kniznica"; };
+  $("#grUndo", d).onclick = () => {
+    state.books = state.books.filter((b) => !ids.has(b.id));
+    save(); render(); d.close(); toast("Import je zrušený, knižnica je ako predtým.");
+  };
+  $("#grTitle", d).focus();
+  findCovers();
+}
+
+/* obálky (a chýbajúci počet strán) na pozadí: české a slovenské z obalkyknih.cz, ostatné podľa ISBN po 40 naraz
+   z Open Library, zvyšok podľa názvu a autora pomaly po jednom, aby nás Open Library neodmietla */
+const imgWidth = (src) => new Promise((res) => { const i = new Image(); i.referrerPolicy = "no-referrer"; i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = src; });
+let coversOn = false;
+async function findCovers() {
+  if (coversOn) return;
+  const need = () => state.books.filter((b) => b.findCover);
+  if (!need().length) return;
+  coversOn = true;
+  let hits = 0, broke = false;
+  const total = need().length;
+  const say = () => { const el = $("#grCovers"); if (el) el.textContent = `Hľadám obálky, zostáva ${need().length} z ${total}. Okno môžeš zavrieť, dohľadám ich na pozadí.`; };
+  const done = (b, cover) => { delete b.findCover; if (cover && !b.cover) { b.cover = cover; hits++; } };
+  say();
+  try {
+    need().filter((b) => b.cover).forEach((b) => done(b)); // medzičasom má vlastnú fotku
+    const cz = need().filter((b) => /^97880/.test(b.isbn));
+    for (let i = 0; i < cz.length; i += 6) {
+      await Promise.all(cz.slice(i, i + 6).map(async (b) => { const u = czCover(b.isbn); if (await imgWidth(u) >= 20) done(b, u); }));
+      say();
+    }
+    const withIsbn = need().filter((b) => b.isbn);
+    for (let i = 0; i < withIsbn.length; i += 40) {
+      const part = withIsbn.slice(i, i + 40);
+      const j = await getJSON("https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=" + part.map((b) => "ISBN:" + encodeURIComponent(b.isbn)).join(","));
+      part.forEach((b) => {
+        const x = j["ISBN:" + b.isbn]; if (!x) return;
+        if (!b.pages && x.number_of_pages > 0) { b.pages = Math.round(x.number_of_pages); if (b.shelf === "read") b.currentPage = b.pages; }
+        const c = x.cover && x.cover.medium;
+        if (/^https:\/\/covers\.openlibrary\.org\//.test(c || "")) done(b, c + "?default=false");
+      });
+      save(); say();
+    }
+    if (hits) refreshCovers();
+    let n = 0;
+    for (const { id } of need()) {
+      const b = book(id); if (!b) continue; // medzičasom odstránená
+      const main = b.title.split(/:\s/)[0].replace(/\s*\([^()]*\)$/, "");
+      const j = await getJSON(`https://openlibrary.org/search.json?limit=5&fields=title,author_name,cover_i&title=${encodeURIComponent(main)}${b.authors[0] ? "&author=" + encodeURIComponent(b.authors[0]) : ""}`);
+      const hit = (j.docs || []).find((x) => x.cover_i && normKey(String(x.title).split(/:\s/)[0]) === normKey(main));
+      done(b, hit ? `https://covers.openlibrary.org/b/id/${hit.cover_i}-M.jpg?default=false` : "");
+      say();
+      if (++n % 10 === 0) save();
+      await sleep(1100);
+    }
+  } catch (e) { broke = true; console.warn("Obálky", e); } // zvyšok skúsime pri ďalšom otvorení
+  coversOn = false;
+  save();
+  const el = $("#grCovers");
+  if (el) el.textContent = broke ? "Obálky sa teraz nedajú dohľadať. Skúsim to znova, keď Záložku otvoríš nabudúce." : `Obálky sú dohľadané. Kde chýbajú, môžeš v detaile knihy pridať vlastnú fotku.`;
+  if (hits) refreshCovers();
+}
+// prekreslíme, až keď nič nie je otvorené, neťahá sa kniha a nikto nepíše
+function refreshCovers() {
+  if (!["domov", "kniznica"].includes(route())) return;
+  if ($("dialog[open]") || document.body.classList.contains("dragging") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { clearTimeout(refreshCovers.t); refreshCovers.t = setTimeout(refreshCovers, 2000); return; }
+  render();
 }
 
 /* ---------- spoločná databáza kníh: návrhy od používateliek, schvaľuje administrátorka ---------- */
@@ -3918,7 +4285,10 @@ document.addEventListener("click", async (e) => {
     toast(`„${b.title}“ odstránená.`, { label: "Späť", fn: () => { state.books.splice(i, 0, b); save(); render(); } });
   }
   else if (ds.act === "add") openAdd();
+  else if (ds.act === "goodreads") { ["#addDlg", "#setDlg"].forEach((x) => $(x).open && $(x).close()); openGoodreads(); }
   else if (ds.act === "shop") openShop();
+  else if (ds.act === "share") openShare("shelf");
+  else if (ds.act === "share-year") openShare("year");
   else if (ds.act === "case-new") openCaseEdit("new");
   else if (ds.caseEdit) openCaseEdit(ds.caseEdit);
   else if (ds.deco) openDeco(ds.deco);
@@ -3969,6 +4339,7 @@ async function boot() {
   }
   state = { ...defaults(), ...(local || {}), settings: { ...defaults().settings, ...((local || {}).settings || {}) } };
   applyTheme(); render();
+  findCovers();
 }
 let cloudStarted = false;
 async function startCloud(local) {
@@ -4003,6 +4374,7 @@ async function startCloud(local) {
   loadCredits();
   loadNotes(true);
   loadSafety().then(loadAdmin);
+  findCovers();
 }
 function setNewPassword() {
   const d = $("#miniDlg");

@@ -27,12 +27,22 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Import z Goodreads
+**Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v Záložke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v Záložke sú, sa preskočia, a celý import sa dá hneď vrátiť.
+- Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
+- Obálky Goodreads neposiela, appka ich dohľadá na pozadí. V Supabase netreba nič spúšťať.
+
 ## Fotenie obálok
 V detaile knihy ťukni na **Odfotiť obálku** (pri ručnom pridaní sú tlačidlá pre obálku aj chrbát). Fotoaparát sa otvorí priamo v appke, dá sa vybrať aj hotová fotka. Uloží sa len orezaná obálka bez pozadia: appka okraje skúsi nájsť sama a štyrmi bodmi ich doladíš.
 
 ## Skutočné chrbty kníh z fotky
 V detaile knihy ťukni na **Odfotiť chrbát**, odfoť ho (alebo vyber fotku) a potiahni štyri body na jeho rohy. Appka fotku vyrovná a kniha stojí na poličke s ozajstným chrbtom. Tlačidlom **Zmeniť chrbát → Vrátiť pôvodný chrbát** sa dá kedykoľvek vrátiť nakreslený.
 Fotka sa ukladá zmenšená priamo ku knihám v tvojom účte, v Supabase netreba nič spúšťať.
+
+## Obrázok na zdieľanie
+V Knižnici ťukni na **Zdieľať poličku**, v Štatistikách na **Zdieľať rok**. Appka nakreslí obrázok 1080 × 1920 (Instagram stories) v tvojej téme, aj s dekoráciami. Môžeš si vybrať poličku, skrinku alebo rok a či majú byť knihy chrbtom alebo obálkou.
+- Na mobile sa obrázok pošle tlačidlom **Zdieľať** priamo do Instagramu či WhatsAppu, na počítači sa uloží.
+- Kreslí sa v prehliadači (`share.js`), v Supabase netreba nič spúšťať. Obálky z Google Books a obalkyknih.cz idú cez verejný prevodník obrázkov wsrv.nl, lebo ich servery inak nedovolia obálku do obrázka vložiť. Prevodník dostane len adresu obálky. Keď nefunguje, kniha má nakreslenú obálku s názvom.
 
 ## Odporučiť knihu kamarátke
 V detaile knihy ťukni na **Odporučiť kamarátke**.
