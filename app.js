@@ -83,15 +83,16 @@ const book = (id) => state.books.find((b) => b.id === id);
 /* ---------- theme ---------- */
 function applyTheme() {
   const s = state.settings, root = document.documentElement;
-  root.dataset.genre = s.genre;
+  const genre = (visit && visit.genre) || s.genre; // na návšteve vidím tému kamarátky
+  root.dataset.genre = genre;
   if (s.mode && s.mode !== "auto") root.dataset.mode = s.mode; else delete root.dataset.mode;
   root.classList.toggle("calm", !!s.calm);
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   $('meta[name="theme-color"]').content = bg || "#f6f3ee";
-  window.ZScenes && ZScenes.build(s.genre);
+  window.ZScenes && ZScenes.build(genre);
 }
 let resizeT;
-addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => ZScenes.build(state.settings.genre), 400); });
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => ZScenes.build(document.documentElement.dataset.genre), 400); });
 
 /* ---------- toast ---------- */
 let toastT;
@@ -376,14 +377,16 @@ function streakCard(st) {
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
 /* ---------- router ---------- */
-const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, odznaky: renderBadges, citaty: renderQuotes, navrhy: () => renderAdmin() };
+const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelky: renderFriends, statistiky: renderStats, odznaky: renderBadges, citaty: renderQuotes, navrhy: () => renderAdmin(), navsteva: () => renderVisit() };
 let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
-function route() { const r = location.hash.slice(1); return ROUTES[r] ? r : "domov"; }
+function route() { const r = location.hash.slice(1).split("/")[0]; return ROUTES[r] ? r : "domov"; }
 function render() {
   document.body.classList.toggle("bare", !state.settings.onboarded);
   if (!state.settings.onboarded) return renderOnboarding();
   const r = route();
-  $$(".tabs a").forEach((a) => (a.dataset.route === r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (visit && r !== "navsteva") leaveVisit();
+  const tab = r === "navsteva" ? "priatelky" : r;
+  $$(".tabs a").forEach((a) => (a.dataset.route === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   ROUTES[r]();
   showIncomingRec();
 }
@@ -443,6 +446,8 @@ function renderHome() {
   ${requestsHTML()}
 
   ${isAdmin && adminPending ? `<section class="section"><a class="card admin-note" href="#navrhy"><b>${adminPending === 1 ? "1 návrh knihy čaká" : adminPending < 5 ? adminPending + " návrhy kníh čakajú" : adminPending + " návrhov kníh čaká"} na schválenie</b><span class="muted">Skontroluj ich a pridaj do spoločnej databázy Záložky.</span></a></section>` : ""}
+
+  ${notesHTML(true)}
 
   ${inboxHTML()}
 
@@ -522,7 +527,8 @@ function spineCls(title, w, ink) {
 }
 const authorFit = (a, w) => (a ? Math.min(7.5, Math.max(5.2, (w - 5) / (a.length * 0.78))).toFixed(2) : 7.5);
 
-function shelfBook(b) {
+// visit = kniha na návšteve u kamarátky: dá sa len pozrieť
+function shelfBook(b, visit) {
   const h = hueOf(b.id + b.title);
   const label = `${b.title}${b.authors.length ? ", " + b.authors.join(", ") : ""}${b.shelf === "reading" && b.pages ? `, prečítané ${pct(b)} %` : ""}${b.shelf === "read" && b.rating ? `, ${b.rating} z 5 hviezdičiek` : ""}`;
   const mark = b.shelf === "reading" ? `<span class="bm" aria-hidden="true"></span>` : "";
@@ -539,7 +545,7 @@ function shelfBook(b) {
     const title = spineTitle(b.title);
     body = `<span class="sb-body spine v${v}${spineCls(title, w, ink)}" style="--w:${w};--c:${bg};--ink:${ink};--af:${authorFit(author, w)}"><span class="sp-t"><span>${esc(title)}</span></span>${author ? `<span class="sp-a">${esc(author)}</span>` : ""}<span class="sp-logo"></span></span>`;
   }
-  return `<button type="button" class="sb" data-open="${b.id}" data-id="${b.id}" title="${esc(b.title)}" aria-label="${esc(label)}" aria-describedby="dndHelp"${hfStyle}>${mark}${body}</button>`;
+  return `<button type="button" class="sb" ${visit ? `data-vbook="${esc(b.id)}"` : `data-open="${b.id}" data-id="${b.id}" aria-describedby="dndHelp"`} title="${esc(b.title)}" aria-label="${esc(label)}"${hfStyle}>${mark}${body}</button>`;
 }
 
 /* farba chrbta: z obálky (ak to server obrázka dovolí), inak klasická farba knižnej väzby */
@@ -634,6 +640,7 @@ function renderLibrary() {
       </section></div>`).join("")}
     ${all && !f ? `<div class="add-case"><button type="button" class="btn ghost" data-act="case-new">${PLUS} Pridať skrinku</button><span class="muted">Skrinky sú zadarmo. Môžeš si do nich uložiť napríklad srdcovky alebo celú sériu.</span></div>` : ""}
     ${state.books.length ? "" : `<div class="empty"><h3>Knižnica je zatiaľ prázdna</h3><p>Pridaj prvú knihu a postaví sa na policu.</p><button class="btn" data-act="add">Pridať knihu</button></div>`}
+    ${all && !f ? notesHTML(false) : ""}
     <div id="dndLive" class="sr" aria-live="polite"></div>`;
   const inp = $("#libq");
   inp.oninput = () => { libFilter = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = $("#libq"); n.focus(); n.setSelectionRange(pos, pos); };
@@ -790,7 +797,7 @@ function commitMove(id, zoneEl, fromZone) {
 
   // myš
   document.addEventListener("mousedown", (e) => {
-    const el = e.button === 0 && e.target.closest(".books .sb"); if (!el) return;
+    const el = e.button === 0 && e.target.closest(".case:not(.visit) .books .sb"); if (!el) return;
     e.preventDefault();
     pending = { el, x: e.clientX, y: e.clientY };
   });
@@ -807,7 +814,7 @@ function commitMove(id, zoneEl, fromZone) {
   // prst: podržať a potom ťahať (krátke ťuknutie otvorí knihu, potiahnutie hneď posúva stránku)
   let timer = 0;
   document.addEventListener("touchstart", (e) => {
-    const el = e.target.closest(".books .sb"); if (!el || e.touches.length > 1) return;
+    const el = e.target.closest(".case:not(.visit) .books .sb"); if (!el || e.touches.length > 1) return;
     const t = e.touches[0];
     pending = { el, x: t.clientX, y: t.clientY };
     el.classList.add("sb-press");
@@ -831,7 +838,7 @@ function commitMove(id, zoneEl, fromZone) {
 
   // klávesnica: Alt + ←/→ posúva v rámci police, Alt + ↑/↓ na inú policu
   document.addEventListener("keydown", (e) => {
-    const el = e.altKey && e.target.closest && e.target.closest(".books .sb"); if (!el) return;
+    const el = e.altKey && e.target.closest && e.target.closest(".case:not(.visit) .books .sb"); if (!el) return;
     const zone = el.parentElement, zs = $$(".books"), fromZone = zone.dataset.zone;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault(); freezeOrder();
@@ -902,19 +909,25 @@ const zoneName = (z) => (z && z.startsWith("c:") ? (caseById(z.slice(2)) || {}).
 const allZones = () => [...SHELF_ORDER, ...caseList().map((c) => "c:" + c.id)];
 const nKreditov = (n) => `${n.toLocaleString("sk-SK")} ${plural(Math.abs(n), "kredit", "kredity", "kreditov")}`;
 
-function zoneHTML(z, list, empty, showDecor) {
-  const decos = showDecor ? decorList().filter((d) => d.zone === z && DECOR[d.item]) : [];
+// prvá polica, kam sa dekorácia hodí (svetielka visia hore, na každej polici len jedny)
+const freeZone = (item) => (!DECOR[item].top ? "reading" : allZones().find((z) => !decorList().some((o) => o.zone === z && DECOR[o.item] && DECOR[o.item].top)) || null);
+
+// visit = knižnica kamarátky (jej dekorácie, nič sa nedá presúvať)
+function zoneHTML(z, list, empty, showDecor, visit) {
+  const decos = showDecor ? (visit ? visit.decor : decorList()).filter((d) => d.zone === z && DECOR[d.item]) : [];
   const flow = decos.filter((d) => !DECOR[d.item].top).sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
   let html = "", j = 0;
-  list.forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) html += decoHTML(flow[j++]); html += shelfBook(b); });
-  while (j < flow.length) html += decoHTML(flow[j++]);
-  if (showDecor && z === "read") html += dnfBoxHTML();
-  const top = decos.filter((d) => DECOR[d.item].top).slice(0, 1).map((d) => `<button type="button" class="deco-lights" data-deco="${d.id}" aria-label="${esc(DECOR[d.item].n)} – dekorácia, otvoriť možnosti"><img src="${decorImg(d.item)}" alt="" draggable="false"></button>`).join("");
+  list.forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) html += decoHTML(flow[j++], visit); html += shelfBook(b, visit); });
+  while (j < flow.length) html += decoHTML(flow[j++], visit);
+  if (showDecor && !visit && z === "read") html += dnfBoxHTML();
+  const top = decos.filter((d) => DECOR[d.item].top).slice(0, 1).map((d) => visit ? `<div class="deco-lights" role="img" aria-label="${esc(DECOR[d.item].n)}"></div>` : `<button type="button" class="deco-lights" data-deco="${d.id}" aria-label="${esc(DECOR[d.item].n)} – dekorácia, otvoriť možnosti"><img src="${decorImg(d.item)}" alt="" draggable="false"></button>`).join("");
   return `<div class="books" data-zone="${z}" data-empty="${esc(empty)}">${top}${html}</div>`;
 }
-function decoHTML(d) {
+function decoHTML(d, visit) {
   const it = DECOR[d.item];
-  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}"><span class="sb-body deco-body${it.fx ? " fx-" + it.fx : ""}" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy">${it.fx === "steam" ? '<i class="steam" aria-hidden="true"></i><i class="steam s2" aria-hidden="true"></i>' : it.fx === "flame" ? '<i class="glow" aria-hidden="true"></i>' : ""}</span></button>`;
+  const body = `<span class="sb-body deco-body${it.fx ? " fx-" + it.fx : ""}" style="--src:url('${decorImg(d.item)}')"><img src="${decorImg(d.item)}" alt="" draggable="false" loading="lazy">${it.fx === "steam" ? '<i class="steam" aria-hidden="true"></i><i class="steam s2" aria-hidden="true"></i>' : it.fx === "flame" ? '<i class="glow" aria-hidden="true"></i>' : ""}</span>`;
+  if (visit) return `<div class="sb deco" role="img" title="${esc(it.n)}" aria-label="${esc(it.n)}" style="--dh:${it.h};--da:${it.a}">${body}</div>`;
+  return `<button type="button" class="sb deco" data-id="d${d.id}" data-deco="${d.id}" title="${esc(it.n)}" aria-label="${esc(it.n)} – dekorácia" aria-describedby="dndHelp" style="--dh:${it.h};--da:${it.a}">${body}</button>`;
 }
 // pozícia dekorácie = počet kníh pred ňou na tej istej polici
 function syncDecor(zoneEl) {
@@ -1097,11 +1110,12 @@ function openCaseEdit(id) {
 /* dekorácia: presunúť alebo odložiť do skladu */
 function openDeco(id) {
   const x = decorById(id); if (!x || !DECOR[x.item]) return;
-  const it = DECOR[x.item], d = $("#miniDlg");
+  const it = DECOR[x.item], d = $("#miniDlg"), gift = notes.find((n) => String(n.inventory_id) === String(x.id));
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2>${esc(it.n)}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <form class="sheet-body" id="decoForm">
       <div class="deco-preview"><img src="${decorImg(x.item)}" alt=""></div>
+      ${gift ? `<p class="muted">Darček, ktorý ti nechala ${esc(gift.author_name || "kamarátka")}.${gift.body ? ` „${esc(gift.body)}“` : ""}</p>` : ""}
       <label>Kde stojí<select id="decoZone">
         ${allZones().map((z) => `<option value="${z}" ${z === x.zone ? "selected" : ""}>${esc(z.startsWith("c:") ? "Skrinka " + zoneName(z) : "Polica " + zoneName(z))}</option>`).join("")}
         <option value="" ${!x.zone ? "selected" : ""}>V sklade (nevidno ju)</option>
@@ -1157,7 +1171,11 @@ function syncInventory() {
   const before = JSON.stringify(decorList());
   state.decor = decorList().filter((d) => ids.has(String(d.id)));
   inv.forEach((i) => { if (!decorById(i.id)) state.decor.push({ id: i.id, item: i.item, zone: null }); });
-  if (JSON.stringify(state.decor) !== before) { save(); if (route() === "kniznica" && state.settings.onboarded) renderLibrary(); }
+  if (JSON.stringify(state.decor) !== before) {
+    save();
+    if (route() === "kniznica" && state.settings.onboarded) renderLibrary();
+    else if (notes.some((n) => !n.seen && n.inventory_id)) refreshNotes(); // na úvode čaká darček
+  }
 }
 let creditToastAt = 0;
 function creditToast(msg) {
@@ -1294,9 +1312,7 @@ async function buyItem(id, btn) {
     const { data, error } = await sb.rpc("buy_item", { p_item: id });
     if (error) throw error;
     if (data.error) { toast(data.error === "not_enough" ? "Na túto dekoráciu ešte nemáš dosť kreditov." : "Túto dekoráciu sa nepodarilo kúpiť."); applyCredits({ balance: data.balance ?? credits.balance }); return; }
-    const it = DECOR[id], x = { id: data.inventory_id, item: id, zone: null, pos: 1e9 };
-    if (it.top) x.zone = allZones().find((z) => !decorList().some((o) => o.zone === z && DECOR[o.item] && DECOR[o.item].top)) || null;
-    else x.zone = "reading";
+    const it = DECOR[id], x = { id: data.inventory_id, item: id, zone: freeZone(id), pos: 1e9 };
     decorList().push(x);
     credits.inventory = [...(credits.inventory || []), { id: data.inventory_id, item: id }];
     save();
@@ -1654,6 +1670,7 @@ function openBook(id, focusSel) {
   const b = book(id); if (!b) return;
   openId = id;
   const d = $("#bookDlg");
+  d.setAttribute("aria-labelledby", "bookTitle"); // okno si požičiavajú aj priateľky a darčeky
   d.innerHTML = detailHTML(b);
   bindDetail(b);
   if (!d.open) d.showModal();
@@ -1920,7 +1937,7 @@ async function loadInbox(announce) {
 }
 addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  loadInbox(true); loadFriends(true); loadCredits();
+  loadInbox(true); loadFriends(true); loadCredits(); loadNotes(true);
   if (typeof loadChats === "function" && chatState !== "off") { loadChats(!chatWith); if (chatWith) refreshChat(); }
 });
 function inboxHTML() {
@@ -2000,11 +2017,11 @@ async function loadFriends(announce) {
     const fresh = incomingReq().filter((f) => !knownIn.has(f.id));
     if (announce && fresh.length) toast(fresh.length === 1 ? `${friendName(fresh[0])} si ťa chce pridať do priateliek.` : `Máš ${fresh.length} nové žiadosti o priateľstvo.`);
     const incChanged = [...knownIn].join() !== incomingReq().map((f) => f.id).join();
-    if (changed) { updateFriendsBadge(); const r = route(); if (state.settings.onboarded && (r === "priatelky" || (r === "domov" && incChanged))) render(); }
+    if (changed) { updateFriendsBadge(); const r = route(); if (state.settings.onboarded && (r === "priatelky" || r === "navsteva" || (r === "domov" && incChanged))) render(); }
   } catch (e) {
     friendsState = sqlMissing(e) ? "missing" : "error";
     console.warn("Priateľky sa nenačítali", e);
-    if (route() === "priatelky") render();
+    if (route() === "priatelky" || route() === "navsteva") render();
   }
 }
 function updateFriendsBadge() {
@@ -2096,13 +2113,13 @@ function renderFriends() {
       <span class="avatar" style="--h:${hueOf(f.email || f.name)}" aria-hidden="true">${esc(friendName(f).slice(0, 1).toUpperCase())}</span>
       <div class="fbody"><h3 class="fname">${esc(friendName(f))}</h3><span class="fnow" data-fnow="${f.friend}">${nowReadingLine(friendBooks[f.friend])}</span>
         ${chatState === "missing" ? "" : lastMsgLine(f)}
-        <div class="row factions">${chatState === "missing" ? "" : chatBtnHTML(f)}<button class="btn quiet small" data-friend-open="${f.id}">Jej knihy</button></div></div>
+        <div class="row factions"><a class="btn small" href="${visitHash(f)}">Navštíviť</a>${chatState === "missing" ? "" : chatBtnHTML(f)}<button class="btn quiet small" data-friend-open="${f.id}">Jej knihy</button></div></div>
     </article>`).join("")}</div>` : `<div class="empty"><h3>Zatiaľ tu nikto nie je</h3><p>Pridaj si prvú kamarátku podľa e-mailu.</p></div>`}
   </section>
   ${sent.length ? `<section class="section" aria-labelledby="h-fsent"><div class="section-head"><h2 id="h-fsent">Čaká na prijatie</h2></div>
     <ul class="sent-list">${sent.map((f) => `<li class="card"><span>${esc(f.name || f.email)}${f.name ? ` <span class="muted">· ${esc(f.email)}</span>` : ""}</span><button class="btn quiet small" data-friend-cancel="${f.id}">Zrušiť žiadosť</button></li>`).join("")}</ul></section>` : ""}
   <section class="section"><div class="card">
-    <label class="switch"><span>Priateľky vidia, čo čítam<br><small class="muted" style="font-weight:400">Rozčítané a prečítané knihy s hodnotením. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné.</small></span><input type="checkbox" id="shareSw" ${s.shareFriends !== false ? "checked" : ""}></label>
+    <label class="switch"><span>Priateľky vidia, čo čítam<br><small class="muted" style="font-weight:400">Rozčítané a prečítané knihy s hodnotením a na návšteve aj tvoje skrinky, dekorácie a tému. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné.</small></span><input type="checkbox" id="shareSw" ${s.shareFriends !== false ? "checked" : ""}></label>
   </div></section>` : ""}`;
 
   const form = $("#friendForm");
@@ -2195,6 +2212,227 @@ async function openFriend(id) {
     rm.dataset.sure = "1"; rm.textContent = `Naozaj odobrať ${friendName(f)}?`; rm.classList.add("danger");
   };
   const el = $(`[data-fnow="${f.friend}"]`); if (el) el.innerHTML = nowReadingLine(fb);
+}
+
+/* ---------- návšteva knižnice kamarátky, odkazy a darčeky (navsteva.sql) ---------- */
+let visit = null;               // { id, lib, error, genre } – knižnica, v ktorej som práve na návšteve
+let notes = [];                 // odkazy a darčeky v mojej knižnici
+let notesState = "off";         // off | ready | missing (chýba navsteva.sql) | error
+const NOTE_MAX = 300;
+const visitHash = (f) => `#navsteva/${f.friend}`;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// cudzie dáta: všetko, čo ide do stránky, najprv skontrolujem
+function normLibrary(d) {
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const wood = (w, def) => (WOODS.some(([k]) => k === w) ? w : def);
+  return {
+    genre: GENRES[d.genre] ? d.genre : "neutral",
+    mainWood: wood(d.mainWood, "auto"),
+    cases: arr(d.cases).map((c) => ({ id: clip(c.id, 40), name: clip(c.name, 40) || "Skrinka", wood: wood(c.wood, "dub") })),
+    decor: arr(d.decor).filter((x) => DECOR[x.item]).map((x) => ({ item: x.item, zone: clip(x.zone, 50), pos: Number(x.pos) || 0 })),
+    books: arr(d.books).map((r, i) => {
+      const b = { ...friendBook(r), id: clip(r.id, 40) || "k" + i, zone: clip(r.zone, 50) };
+      if (r.spine && HEX.test(r.spine.bg) && HEX.test(r.spine.ink)) b.spine = { bg: r.spine.bg, ink: r.spine.ink };
+      const p = r.spinePhoto;
+      if (p && typeof p.src === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.src) && Number(p.r) > 0) b.spinePhoto = { src: p.src, r: Number(p.r) };
+      return b;
+    }),
+    mine: arr(d.mine),
+  };
+}
+function leaveVisit() {
+  const themed = visit && visit.genre;
+  visit = null;
+  if (themed) applyTheme();
+}
+async function loadVisit(v) {
+  try {
+    const { data, error } = await sb.rpc("friend_library", { friend: v.id });
+    if (error) throw error;
+    if (!data || data.error) v.error = (data && data.error) || "error";
+    else { v.lib = normLibrary(data); v.error = ""; }
+  } catch (e) { console.warn("Návšteva", e); v.error = fnMissing(e) ? "missing" : "network"; }
+  if (visit !== v) return; // medzitým odišla inam
+  if (v.lib) { v.genre = v.lib.genre; applyTheme(); }
+  renderVisit();
+}
+function renderVisit() {
+  if (store !== CloudStore) return renderFriends();
+  const main = $("#main"), id = location.hash.split("/")[1] || "", f = friendByUid(id);
+  const back = `<a class="btn quiet small visit-back" href="#priatelky">← Priateľky</a>`;
+  const empty = (h, p) => (main.innerHTML = `${back}<div class="empty"><h1>${h}</h1><p>${p}</p></div>`);
+  if (!f) {
+    if (visit) leaveVisit();
+    if (friendsState === "off") loadFriends();
+    if (friendsState === "off" || friendsState === "loading") main.innerHTML = `${back}<p class="loading">Klopem na dvere…</p>`;
+    else empty("Sem sa nedá vojsť", friendsState === "error" ? "Priateľky sa nepodarilo načítať. Skontroluj internet." : "Navštíviť môžeš len knižnicu svojej priateľky.");
+    return;
+  }
+  if (!visit || visit.id !== id) { if (visit) leaveVisit(); visit = { id, lib: null, error: "", genre: null }; loadVisit(visit); }
+  const v = visit, lib = v.lib, name = esc(friendName(f));
+  if (!lib) {
+    if (!v.error) main.innerHTML = `${back}<p class="loading">Klopem na dvere…</p>`;
+    else if (v.error === "missing") empty("Návštevy ešte nie sú zapnuté", "V Supabase otvor SQL Editor, vlož celý súbor <b>navsteva.sql</b> a stlač Run. Stačí raz, potom obnov stránku.");
+    else if (v.error === "private") empty("Dvere sú zatvorené", `${name} svoju knižnicu teraz nezdieľa.`);
+    else if (v.error === "not_friends") empty("Už nie ste priateľky", "Navštíviť môžeš len knižnicu svojej priateľky.");
+    else empty("Knižnicu sa nepodarilo otvoriť", "Skontroluj internet a skús to znova.");
+    return;
+  }
+  const zone = (z, empty) => zoneHTML(z, lib.books.filter((b) => b.zone === z), empty, true, lib);
+  const count = (z) => lib.books.filter((b) => b.zone === z).length;
+  main.innerHTML = `
+    ${back}
+    <div class="visit-top">
+      <span class="avatar" style="--h:${hueOf(f.email || f.name)}" aria-hidden="true">${esc(friendName(f).slice(0, 1).toUpperCase())}</span>
+      <div class="visit-who"><p class="muted">Si na návšteve v knižnici</p><h1>${name}</h1><p class="muted">Ťukni na knihu a pozri si ju zblízka.</p></div>
+      <div class="row visit-acts"><button type="button" class="btn" data-leave="note">Nechať odkaz</button><button type="button" class="btn ghost" data-leave="gift">Darovať dekoráciu</button></div>
+    </div>
+    <div class="case visit view-${shelfView}" data-wood="${lib.mainWood}">
+      ${["reading", "read"].map((z) => `<section class="case-sec" aria-label="${z === "reading" ? "Číta" : SHELVES[z]}">
+        <div class="case-head"><span class="plate">${z === "reading" ? "Číta" : SHELVES[z]}<small>${count(z)}</small></span></div>
+        ${zone(z, z === "reading" ? "Práve nič nečíta" : "Zatiaľ tu nič nestojí")}</section>`).join("")}
+    </div>
+    ${lib.cases.map((c) => `<div class="case visit view-${shelfView}" data-wood="${c.wood}"><section class="case-sec" aria-label="${esc(c.name)}">
+        <div class="case-head"><span class="plate">${esc(c.name)}<small>${count("c:" + c.id)}</small></span></div>
+        ${zone("c:" + c.id, "Zatiaľ tu nič nestojí")}</section></div>`).join("")}
+    ${lib.mine.length ? `<section class="section" aria-labelledby="h-mine"><div class="section-head"><h2 id="h-mine">Čo si tu nechala</h2></div>
+      <div class="slips">${lib.mine.map((n) => slipHTML(n, "", `<button type="button" class="btn quiet small" data-notedel="${n.id}">Zmazať</button>`)).join("")}</div></section>` : ""}`;
+}
+
+// kniha z návštevy zblízka
+function openVisitBook(id) {
+  const b = visit && visit.lib && visit.lib.books.find((x) => x.id === id); if (!b) return;
+  const d = $("#miniDlg"), p = pct(b);
+  d.innerHTML = `<form method="dialog" class="sheet-head"><h2>${esc(b.title)}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body visit-book">${coverHTML(b)}<div>
+      <p>${esc(b.authors.join(", ") || "Neznámy autor")}</p>
+      ${b.pages ? `<p class="muted">${nStran(b.pages)}</p>` : ""}
+      ${b.shelf === "reading" ? `<p>${b.pages ? `Je na strane ${b.currentPage} z ${b.pages} (${p} %)` : `Je na strane ${b.currentPage}`}</p>${b.pages ? `<div class="bar" aria-hidden="true"><i style="width:${p}%"></i></div>` : ""}`
+        : `${b.rating ? `<p class="visit-rate">${starsStatic(b.rating)}<br>${RATING_WORDS[b.rating]}</p>` : `<p class="muted">Zatiaľ bez hodnotenia.</p>`}${b.endDate ? `<p class="muted">Dočítaná ${fmtD(b.endDate)}</p>` : ""}`}
+    </div></div>`;
+  d.showModal();
+}
+
+/* nechať odkaz alebo darček */
+function openLeave(gift) {
+  const v = visit, f = v && friendByUid(v.id); if (!f || !v.lib) return;
+  const d = $("#bookDlg"), on = creditsOn(), bal = on ? credits.balance : 0;
+  const items = !gift ? [] : Object.keys(DECOR).filter((id) => !on || !credits.shop || credits.shop.some((s) => s.id === id)).sort((a, b) => shopPrice(a) - shopPrice(b));
+  const has = new Set(v.lib.decor.map((x) => x.item));
+  d.setAttribute("aria-labelledby", "leaveTitle");
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2 id="leaveTitle">${gift ? "Darovať dekoráciu" : "Nechať odkaz"}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body" id="leaveForm">
+      ${gift ? `<p class="muted">${esc(friendName(f))} dostane dekoráciu do svojej knižnice a sama si vyberie, kam ju postaví. Zaplatíš ju svojimi kreditmi.</p>
+      ${on ? `<div class="shop-bal"><span class="coin big" aria-hidden="true"></span><div><b>${nKreditov(bal)}</b><small>najlacnejší darček stojí ${shopPrice(items[0])}</small></div></div>` : creditsNote() || `<p class="hint">Kredity sa ešte načítavajú. Skús to o chvíľu.</p>`}
+      <fieldset class="gifts"><legend class="sr">Vyber darček</legend>${items.map((id) => {
+        const pr = shopPrice(id), lack = pr - bal;
+        return `<label class="gift${!on || lack > 0 ? " off" : ""}"><input type="radio" name="gift" value="${id}" ${!on || lack > 0 ? "disabled" : ""}>
+          <span class="gift-img"><img src="${decorImg(id)}" alt="" loading="lazy"></span><b>${esc(DECOR[id].n)}</b>
+          <small><span class="coin" aria-hidden="true"></span> ${pr.toLocaleString("sk-SK")}${on && lack > 0 ? ` · chýba ${lack.toLocaleString("sk-SK")}` : has.has(id) ? " · už má" : ""}</small></label>`;
+      }).join("")}</fieldset>` : ""}
+      <label>${gift ? "Pár slov k darčeku (nepovinné)" : `Čo jej napíšeš?`}<textarea id="leaveText" rows="3" maxlength="${NOTE_MAX}" ${gift ? "" : "required"} placeholder="${gift ? "Nech ti svieti pri čítaní…" : "Krásna polička! Tú tretiu si musím požičať."}"></textarea></label>
+      <p class="hint">Uvidí to len ${esc(friendName(f))}.</p>
+      <p class="hint warn" id="leaveMsg" role="alert"></p>
+      <button class="btn" id="leaveSend" style="width:100%" ${gift ? "disabled" : ""}>${gift ? "Najprv vyber darček" : "Nechať odkaz"}</button>
+    </form>`;
+  const btn = $("#leaveSend", d), msg = $("#leaveMsg", d);
+  const picked = () => (($("input[name=gift]:checked", d) || {}).value || null);
+  let sure = false;
+  const label = () => { sure = false; const g = picked(); btn.disabled = gift && !g; btn.textContent = !gift ? "Nechať odkaz" : g ? `Darovať za ${nKreditov(shopPrice(g))}` : "Najprv vyber darček"; };
+  $$("input[name=gift]", d).forEach((r) => (r.onchange = label));
+  $("#leaveForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    const item = picked(), text = $("#leaveText", d).value.trim();
+    if (gift ? !item : !text) return;
+    // darček sa nedá vziať späť, preto druhé ťuknutie
+    if (gift && !sure) { sure = true; btn.textContent = `Naozaj darovať za ${nKreditov(shopPrice(item))}?`; return; }
+    btn.disabled = true; msg.textContent = "";
+    try {
+      const { data, error } = await sb.rpc("leave_note", { friend: v.id, msg: text, gift: item });
+      if (error) throw error;
+      if (data.error) {
+        msg.textContent = { too_many: "Dnes si už nechala veľa odkazov. Skús to zajtra.", too_many_gifts: "Dnes si už rozdala 3 darčeky. Ďalší môžeš darovať zajtra.", not_enough: "Na tento darček nemáš dosť kreditov.",
+          not_friends: "Už nie ste priateľky.", private: "Kamarátka medzitým knižnicu zatvorila." }[data.error] || "Nepodarilo sa. Skús to znova.";
+        if (data.error === "not_enough") applyCredits({ balance: data.balance });
+        label(); return;
+      }
+      if (data.credits) { applyCredits(data.credits); coinPop(-shopPrice(item)); }
+      v.lib.mine.unshift(data.note);
+      d.close();
+      if (visit === v) renderVisit();
+      toast(gift ? `${DECOR[item].n}: darček čaká na kamarátku v jej knižnici.` : "Odkaz si nechala v knižnici.");
+    } catch (err) { console.error(err); label(); msg.textContent = "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús to znova."; }
+  };
+  d.showModal();
+  if (!gift) $("#leaveText", d).focus();
+}
+
+/* lístok s odkazom (u mňa aj na návšteve) */
+function slipHTML(n, from, buttons) {
+  const it = DECOR[n.item], when = new Date(n.created_at);
+  return `<article class="slip${it ? " has-gift" : ""}">
+    ${it ? `<img src="${decorImg(n.item)}" alt="">` : ""}
+    <div>${it ? `<h3>${from ? "Darček: " : ""}${esc(it.n)}</h3>` : ""}${n.body ? `<p class="slip-body">${esc(n.body)}</p>` : ""}
+    <p class="slip-from">${from ? `${esc(from)} · ` : ""}${isNaN(when) ? "" : when.toLocaleDateString("sk-SK", { day: "numeric", month: "long" })}</p>
+    <div class="row">${buttons}</div></div></article>`;
+}
+const noteById = (id) => notes.find((n) => String(n.id) === String(id));
+const giftDecor = (n) => (n.inventory_id ? decorById(n.inventory_id) : null);
+function noteButtons(n, home) {
+  const x = giftDecor(n);
+  return `${x && !x.zone ? `<button type="button" class="btn small" data-noteplace="${n.id}">Postaviť do knižnice</button>` : ""}
+    ${chatState !== "missing" && (friendsState !== "ready" || friendByUid(n.author)) ? `<button type="button" class="btn ghost small" data-chat="${n.author}">Odpísať</button>` : ""}
+    <button type="button" class="btn quiet small" ${home ? `data-noteseen="${n.id}">Odložiť` : `data-notedel="${n.id}">Zmazať`}</button>`;
+}
+function notesHTML(home) {
+  const list = home ? notes.filter((n) => !n.seen) : notes;
+  if (!list.length) return "";
+  return `<section class="section" aria-labelledby="h-notes"><div class="section-head"><h2 id="h-notes">${home ? "Mala si návštevu" : "Odkazy od návštev"}</h2></div>
+    <div class="slips">${list.map((n) => slipHTML(n, n.author_name || "Kamarátka", noteButtons(n, home))).join("")}</div></section>`;
+}
+// prekreslí domov alebo knižnicu, ale nie pod rukami (písanie do hľadania, ťahanie knihy)
+function refreshNotes() {
+  if (!state.settings.onboarded || !["domov", "kniznica"].includes(route())) return;
+  if (document.querySelector("#main input:focus") || document.body.classList.contains("dragging")) return;
+  render();
+}
+async function loadNotes(announce) {
+  if (store !== CloudStore || !user || notesState === "missing") return;
+  try {
+    const { data, error } = await sb.rpc("my_library_notes");
+    if (error) throw error;
+    const known = new Set(notes.map((n) => n.id)), before = JSON.stringify(notes);
+    notes = data || []; notesState = "ready";
+    const fresh = notes.filter((n) => !n.seen && !known.has(n.id));
+    // darček pribudol v databáze až teraz: doplniť ho do skladu
+    if (fresh.some((n) => n.inventory_id && !giftDecor(n))) await loadCredits();
+    if (JSON.stringify(notes) !== before) refreshNotes();
+    if (announce && fresh.length) toast(fresh.length === 1 ? `${fresh[0].author_name || "Kamarátka"} ti nechala ${fresh[0].item ? "darček" : "odkaz"} v knižnici.` : "V knižnici máš nové odkazy od návštev.", route() === "domov" ? null : { label: "Pozrieť", fn: () => { location.hash = "#domov"; } });
+  } catch (e) { notesState = fnMissing(e) ? "missing" : "error"; if (notesState === "error") console.warn("Odkazy sa nenačítali", e); }
+}
+async function seenNote(id) {
+  const n = noteById(id); if (!n || n.seen) return;
+  n.seen = true;
+  try { const { error } = await sb.rpc("mark_note_seen", { note_id: n.id }); if (error) throw error; } catch (e) { console.warn(e); }
+}
+function placeGift(id) {
+  const n = noteById(id), x = n && giftDecor(n); if (!x) return;
+  x.zone = freeZone(x.item); x.pos = 1e9; save();
+  seenNote(id); render();
+  toast(x.zone ? `${DECOR[x.item].n} stojí v knižnici na polici ${zoneName(x.zone)}.` : `${DECOR[x.item].n} čaká v sklade, na každej polici už niečo visí.`, route() === "kniznica" ? null : { label: "Ukázať", fn: () => { libShelf = "all"; libFilter = ""; location.hash = "#kniznica"; } });
+}
+async function deleteNote(id, btn) {
+  if (!btn.dataset.sure) { btn.dataset.sure = "1"; btn.textContent = "Naozaj zmazať?"; return; }
+  btn.disabled = true;
+  try {
+    const { error } = await sb.rpc("delete_library_note", { note_id: +id });
+    if (error) throw error;
+    const same = (n) => String(n.id) !== String(id);
+    if (route() === "navsteva" && visit && visit.lib) visit.lib.mine = visit.lib.mine.filter(same); else notes = notes.filter(same);
+    render(); toast("Odkaz je zmazaný.");
+  } catch (e) { console.error(e); btn.disabled = false; toast("Nepodarilo sa spojiť so serverom. Skús znova."); }
 }
 
 /* ---------- chat s priateľkami (Supabase Realtime) ---------- */
@@ -2544,7 +2782,7 @@ function openSettings() {
       </div>
       <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>, Unsplash (licencia Unsplash).</p>
     </div>`;
-  $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; save(); applyTheme(); openSettings(); render(); }));
+  $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; if (visit) visit.genre = null; save(); applyTheme(); openSettings(); render(); }));
   const ms = $("#modeSel", d); if (ms) ms.onchange = () => { s.mode = ms.value; save(); applyTheme(); };
   $("#animSw", d).onchange = (e) => { s.calm = !e.target.checked; save(); applyTheme(); };
   $("#nmIn", d).onchange = (e) => { s.name = e.target.value.trim(); save(); render(); syncProfile(); };
@@ -2944,6 +3182,11 @@ document.addEventListener("click", async (e) => {
   else if (ds.freqYes) answerFriend(ds.freqYes, true);
   else if (ds.freqNo) answerFriend(ds.freqNo, false);
   else if (ds.friendOpen) openFriend(ds.friendOpen);
+  else if (ds.vbook) openVisitBook(ds.vbook);
+  else if (ds.leave) openLeave(ds.leave === "gift");
+  else if (ds.noteplace) placeGift(ds.noteplace);
+  else if (ds.noteseen) { seenNote(ds.noteseen); render(); }
+  else if (ds.notedel) deleteNote(ds.notedel, t);
   else if (ds.chat) openChat(ds.chat);
   else if (ds.friendCancel) cancelFriend(ds.friendCancel);
   else if (ds.progress) openProgress(ds.progress);
@@ -3040,6 +3283,7 @@ async function startCloud(local) {
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });
   loadCredits();
+  loadNotes(true);
   loadAdmin();
 }
 function setNewPassword() {

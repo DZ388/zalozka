@@ -905,3 +905,41 @@ dialog.sheet.chat[open]{display:flex}
 @keyframes breathe{0%,100%{transform:scaleY(1)}45%{transform:scaleY(1.025) scaleX(1.006)}}
 @media (prefers-reduced-motion:reduce){.deco-body .steam,.deco-body .glow,.deco-body.fx-breathe img{animation:none}.deco-body .steam{display:none}}
 html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .deco-body.fx-breathe img{animation:none}
+
+/* ===== Návšteva knižnice kamarátky, odkazy a darčeky ===== */
+.visit-back{margin:4px 0 8px -10px}
+.visit-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.visit-top .avatar{width:60px;height:60px;font-size:26px}
+.visit-who{flex:1 1 220px;min-width:0}
+.visit-who h1{margin:0;overflow-wrap:anywhere}
+.visit-who p{margin:0;font-size:14.5px}
+.case.visit .sb{cursor:pointer}
+.case.visit .sb.deco,.case.visit .deco-lights{cursor:default}
+.case.visit .sb.deco:hover .sb-body{transform:none}
+.visit-book{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;align-items:start}
+.visit-book p{margin:0 0 8px}
+.gifts{border:0;margin:14px 0;padding:4px;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));max-height:min(46vh,430px);overflow:auto}
+.gift{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:10px 8px;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);cursor:pointer;font-weight:400}
+.gift input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.gift b{font-size:14px;line-height:1.25}
+.gift small{font-size:13px;color:var(--muted)}
+.gift-img{display:grid;place-items:end center;height:92px;width:100%}
+.gift-img img{max-height:92px;max-width:100%;object-fit:contain}
+.gift:has(:checked){border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.gift:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.gift.off{cursor:default}
+.gift.off .gift-img{opacity:.4}
+/* lístok z papiera: rovnaký vo všetkých témach */
+.slips{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}
+.slip{--ink:#33271a;--muted:#6d5a43;--line:#cdb994;--surface:#fffaf0;--surface-2:#efe3cb;--accent:#8a3324;--accent-ink:#fff;
+  position:relative;display:flex;gap:14px;padding:18px 18px 14px;color:var(--ink);border-radius:2px;
+  background:linear-gradient(175deg,rgba(255,255,255,.5),transparent 40%,rgba(120,85,40,.1)),#f5ecd9;box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 22px -12px rgba(0,0,0,.5)}
+.slip:nth-child(odd){transform:rotate(-.5deg)}
+.slip:nth-child(even){transform:rotate(.45deg)}
+.slip>img{width:84px;height:110px;object-fit:contain;object-position:bottom;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.slip>div{min-width:0;flex:1}
+.slip h3{margin:0 0 4px;font-size:17px;color:var(--ink)}
+.slip-body{margin:0 0 6px;font:italic 500 17px/1.45 Georgia,"Fraunces",serif;overflow-wrap:anywhere;white-space:pre-wrap}
+.slip-from{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.slip .row{gap:8px}
+@media (max-width:560px){.visit-acts{width:100%}.visit-acts .btn{flex:1}.visit-book{grid-template-columns:88px minmax(0,1fr)}}

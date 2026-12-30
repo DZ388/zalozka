@@ -43,6 +43,13 @@ V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kama
 Na karte priateľky je tlačidlo **Napísať** (alebo **Chat** s počtom nových správ). Správy prichádzajú naživo, nové správy ukazuje číslo pri Priateľkách a krátke upozornenie. Písať sa dá len prijatým priateľkám a správy vidíte len vy dve.
 - Raz treba zapnúť v Supabase (až po `priatelia.sql`): **SQL Editor → New query →** vlož celý obsah súboru `chat.sql` **→ Run**.
 
+## Návšteva knižnice, odkazy a darčeky
+Na karte priateľky je tlačidlo **Navštíviť**. Otvorí sa jej knižnica s policami, skrinkami, dekoráciami aj témou, ktorú si vybrala. Ťuknutím na knihu si ju pozrieš zblízka.
+- **Nechať odkaz**: krátky lístok (najviac 300 znakov). Uvidí ho na úvode a dole vo svojej knižnici, nikto iný ho nevidí.
+- **Darovať dekoráciu**: vyberieš dekoráciu z obchodu a zaplatíš ju svojimi kreditmi. Kamarátka si ju postaví, kam chce. Najviac 3 darčeky a 20 odkazov za deň. Darček sa nedá vziať späť.
+- Polička Chcem si prečítať, krabica Možno niekedy, poznámky a citáty ostávajú súkromné. Kto vypne zdieľanie na stránke Priateľky, toho sa nedá navštíviť.
+- Raz treba zapnúť v Supabase (až po `priatelia.sql` a `kredity.sql`): **SQL Editor → New query →** vlož celý obsah súboru `navsteva.sql` **→ Run**.
+
 ## Kredity, obchod a skrinky
 Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlinky, lampičky, svietniky, sošky, zarážky, svetielka).
 - 1 prečítaná strana = 1 kredit, najviac 300 za deň (zvyšok sa pripíše v ďalších dňoch).
@@ -67,6 +74,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
+- `navsteva.sql` – databáza pre návštevy knižnice, odkazy a darčeky
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
