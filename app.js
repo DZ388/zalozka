@@ -44,7 +44,7 @@ const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- storage ---------- */
-const LS_KEY = "zalozka:v1";
+const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner";
 const defaults = () => ({ books: [], decor: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
 const LocalStore = {
@@ -468,6 +468,10 @@ function renderHome() {
   ${requestsHTML()}
 
   ${isAdmin && adminPending ? `<section class="section"><a class="card admin-note" href="#navrhy"><b>${adminPending === 1 ? "1 návrh knihy čaká" : adminPending < 5 ? adminPending + " návrhy kníh čakajú" : adminPending + " návrhov kníh čaká"} na schválenie</b><span class="muted">Skontroluj ich a pridaj do spoločnej databázy.</span></a></section>` : ""}
+
+  ${adminNotesHTML()}
+
+  ${mutedHTML()}
 
   ${notesHTML(true)}
 
@@ -2435,7 +2439,7 @@ function openRecommend(id) {
         : data === "self" ? "To si ty 🙂 Napíš e-mail kamarátky." : data === "too_many" ? "Dnes si poslala veľa odporúčaní. Skús zajtra." : "Nepodarilo sa poslať. Skús to znova.";
     } catch (err) {
       console.error(err);
-      msg.textContent = /function|schema|does not exist|404/i.test(String(err.message || err.code || "")) ? "Posielanie v appke ešte nie je zapnuté (chýba odporucania.sql v Supabase). Zatiaľ pošli odkaz." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
+      msg.textContent = isMuted(err) ? MUTED_MSG : /function|schema|does not exist|404/i.test(String(err.message || err.code || "")) ? "Posielanie v appke ešte nie je zapnuté (chýba odporucania.sql v Supabase). Zatiaľ pošli odkaz." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
     }
     btn.disabled = false;
   };
@@ -2448,7 +2452,7 @@ let inbox = [];
 async function loadInbox(announce) {
   if (store !== CloudStore || !user) return;
   try {
-    const { data, error } = await sb.from("recommendations").select("id, from_name, book, note, created_at").eq("to_user", user.id).eq("status", "new").order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await sb.from("recommendations").select("id, from_user, from_name, book, note, created_at").eq("to_user", user.id).eq("status", "new").order("created_at", { ascending: false }).limit(30);
     if (error) throw error;
     const before = inbox.map((r) => r.id).join();
     inbox = data || [];
@@ -2461,6 +2465,7 @@ async function loadInbox(announce) {
 addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   loadInbox(true); loadFriends(true); loadCredits(); loadNotes(true);
+  if (safetyOn) loadSafety();
   if (typeof loadChats === "function" && chatState !== "off") { loadChats(!chatWith); if (chatWith) refreshChat(); }
 });
 function inboxHTML() {
@@ -2474,7 +2479,7 @@ function inboxHTML() {
         <h3>${esc(rb.title)}</h3>
         <div class="author">${esc(rb.authors.join(", ") || "Neznámy autor")}</div>
         ${r.note ? `<blockquote class="rec-note">„${esc(r.note)}“</blockquote>` : ""}
-        <div class="row" style="margin-top:12px"><button class="btn small" data-inbox-add="${r.id}">Chcem si prečítať</button><button class="btn quiet small" data-inbox-no="${r.id}">Nie, ďakujem</button></div>
+        <div class="row" style="margin-top:12px"><button class="btn small" data-inbox-add="${r.id}">Chcem si prečítať</button><button class="btn quiet small" data-inbox-no="${r.id}">Nie, ďakujem</button>${safetyOn ? `<button class="btn quiet small" data-report="rec:${r.id}">Nahlásiť</button>` : ""}</div>
       </div></article>`; }).join("")}</div></section>`;
 }
 async function answerInbox(id, add) {
@@ -2642,7 +2647,7 @@ function renderFriends() {
   ${sent.length ? `<section class="section" aria-labelledby="h-fsent"><div class="section-head"><h2 id="h-fsent">Čaká na prijatie</h2></div>
     <ul class="sent-list">${sent.map((f) => `<li class="card"><span>${esc(f.name || f.email)}${f.name ? ` <span class="muted">· ${esc(f.email)}</span>` : ""}</span><button class="btn quiet small" data-friend-cancel="${f.id}">Zrušiť žiadosť</button></li>`).join("")}</ul></section>` : ""}
   <section class="section"><div class="card">
-    <label class="switch"><span>Priateľky vidia, čo čítam<br><small class="muted" style="font-weight:400">Rozčítané a prečítané knihy s hodnotením a na návšteve aj tvoje skrinky, dekorácie a tému. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné.</small></span><input type="checkbox" id="shareSw" ${s.shareFriends !== false ? "checked" : ""}></label>
+    ${safetyListHTML()}<label class="switch"><span>Priateľky vidia, čo čítam<br><small class="muted" style="font-weight:400">Rozčítané a prečítané knihy s hodnotením a na návšteve aj tvoje skrinky, dekorácie a tému. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné.</small></span><input type="checkbox" id="shareSw" ${s.shareFriends !== false ? "checked" : ""}></label>
   </div></section>` : ""}`;
 
   const form = $("#friendForm");
@@ -2667,7 +2672,7 @@ function renderFriends() {
       if (data === "ok" || data === "accepted") { inp.value = ""; await loadFriends(); $("#friendMsg").textContent = texts[data]; }
     } catch (err) {
       console.error(err);
-      msg.textContent = sqlMissing(err) ? "Priateľky ešte nie sú zapnuté (chýba priatelia.sql v Supabase)." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
+      msg.textContent = isMuted(err) ? MUTED_MSG : sqlMissing(err) ? "Priateľky ešte nie sú zapnuté (chýba priatelia.sql v Supabase)." : "Nepodarilo sa spojiť so serverom. Skontroluj internet.";
     }
     const b2 = $("#friendSend"); if (b2) b2.disabled = false;
   };
@@ -2728,7 +2733,7 @@ async function openFriend(id) {
       ${read.length ? `<div class="book-grid">${read.map(ftile).join("")}</div>` : `<p class="muted">Zatiaľ žiadne prečítané knihy.</p>`}`;
   }
   d.innerHTML = `${head}<div class="sheet-body">${body}
-    <div class="block row">${chatState === "missing" ? "" : `<button class="btn small" data-chat="${f.friend}">💬 Napísať správu</button>`}<button class="btn quiet small" id="friendRemove">Odobrať z priateliek</button></div></div>`;
+    <div class="block row">${chatState === "missing" ? "" : `<button class="btn small" data-chat="${f.friend}">💬 Napísať správu</button>`}<button class="btn quiet small" id="friendRemove">Odobrať z priateliek</button>${safetyOn ? `<button class="btn quiet small" data-block="${f.friend}">Zablokovať</button>` : ""}</div></div>`;
   const rm = $("#friendRemove", d);
   rm.onclick = () => {
     if (rm.dataset.sure) { d.close(); cancelFriend(f.id); return; }
@@ -2886,7 +2891,7 @@ function openLeave(gift) {
       d.close();
       if (visit === v) renderVisit();
       toast(gift ? `${DECOR[item].n}: darček čaká na kamarátku v jej knižnici.` : "Odkaz si nechala v knižnici.");
-    } catch (err) { console.error(err); label(); msg.textContent = "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús to znova."; }
+    } catch (err) { console.error(err); label(); msg.textContent = isMuted(err) ? MUTED_MSG : "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús to znova."; }
   };
   d.showModal();
   if (!gift) $("#leaveText", d).focus();
@@ -2907,7 +2912,8 @@ function noteButtons(n, home) {
   const x = giftDecor(n);
   return `${x && !x.zone ? `<button type="button" class="btn small" data-noteplace="${n.id}">Postaviť do knižnice</button>` : ""}
     ${chatState !== "missing" && (friendsState !== "ready" || friendByUid(n.author)) ? `<button type="button" class="btn ghost small" data-chat="${n.author}">Odpísať</button>` : ""}
-    <button type="button" class="btn quiet small" ${home ? `data-noteseen="${n.id}">Odložiť` : `data-notedel="${n.id}">Zmazať`}</button>`;
+    <button type="button" class="btn quiet small" ${home ? `data-noteseen="${n.id}">Odložiť` : `data-notedel="${n.id}">Zmazať`}</button>
+    ${safetyOn && n.body ? `<button type="button" class="btn quiet small" data-report="note:${n.id}">Nahlásiť</button>` : ""}`;
 }
 function notesHTML(home) {
   const list = home ? notes.filter((n) => !n.seen) : notes;
@@ -3115,8 +3121,10 @@ async function openChat(other) {
   d.innerHTML = `<header class="sheet-head chat-head">
       <span class="avatar small" style="--h:${hueOf(f ? f.email || f.name : other)}" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</span>
       <h2 id="chatTitle">${esc(name)}</h2>
+      ${safetyOn ? `<button type="button" class="btn quiet small" id="chatReport" aria-pressed="false">Nahlásiť</button>` : ""}
       <button type="button" class="icon-btn" id="chatClose" aria-label="Zavrieť chat">✕</button>
     </header>
+    <p class="chat-report-hint" id="chatReportHint" role="status" hidden>Vyber správu, ktorú chceš nahlásiť. Správkyňa uvidí len tú jednu.</p>
     <div class="chat-list" id="chatList" role="log" aria-live="polite" aria-label="Správy s ${esc(name)}" tabindex="0"><p class="loading">Načítavam správy…</p></div>
     <form class="chat-form" id="chatForm">
       <label for="chatIn" class="sr">Správa pre ${esc(name)}</label>
@@ -3125,6 +3133,8 @@ async function openChat(other) {
     </form>`;
   if (!d.open) d.showModal();
   $("#chatClose", d).onclick = () => d.close();
+  chatReporting = false;
+  const rep = $("#chatReport", d); if (rep) rep.onclick = () => setChatReporting(!chatReporting);
   const inp = $("#chatIn", d), form = $("#chatForm", d);
   const grow = () => { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; };
   inp.oninput = grow;
@@ -3157,6 +3167,7 @@ function paintChat(toBottom) {
     html += `<div class="msg ${mine ? "mine" : "theirs"}${tail ? " tail" : ""}${m.temp ? " sending" : ""}${m.failed ? " failed" : ""}">
       <p class="bubble"><span class="sr">${mine ? "Ty" : esc(f ? friendName(f) : "Kamarátka")}: </span>${msgHTML(m.body)}<time datetime="${esc(m.created_at || "")}">${m.created_at ? fmtTime(m.created_at) : ""}</time></p>
       ${m.failed ? `<button type="button" class="btn quiet small" data-chat-retry="${m.id}">Neodoslané. Skúsiť znova</button>` : ""}
+      ${chatReporting && !mine && !m.temp ? `<button type="button" class="btn ghost small" data-report="message:${m.id}">Nahlásiť túto správu</button>` : ""}
       ${m === lastMine && m.read_at ? `<span class="seen">Videné</span>` : ""}
     </div>`;
   });
@@ -3207,7 +3218,8 @@ async function sendChat(other, text) {
   } catch (e) {
     console.error(e);
     tmp.failed = true;
-    if (sqlMissing(e)) { chatState = "missing"; toast("Chat ešte nie je zapnutý (chýba chat.sql v Supabase)."); }
+    if (isMuted(e)) toast(MUTED_MSG);
+    else if (sqlMissing(e)) { chatState = "missing"; toast("Chat ešte nie je zapnutý (chýba chat.sql v Supabase)."); }
   }
   if (chatWith === other) paintChat(true);
 }
@@ -3291,7 +3303,7 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Spoločná databáza kníh${adminPending ? ` (${adminPending})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button></div>${isAdmin ? `
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
         <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
           <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
           <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
@@ -3307,7 +3319,9 @@ function openSettings() {
         <p class="muted">Ulož si všetky knihy do súboru, alebo ich obnov zo zálohy.</p>
         <div class="row"><button class="btn ghost" id="expBtn">Stiahnuť zálohu</button><button class="btn ghost" id="copyBtn">Kopírovať ako text</button>
         <label class="btn ghost">Obnoviť zo zálohy<input type="file" accept="application/json,.json" id="impIn" class="sr"></label></div>
+        ${cloud && safetyOn ? `<div id="oldVers" class="old-vers"><button class="btn quiet small" id="oldVersBtn">Vrátiť staršiu verziu knižnice</button></div>` : ""}
       </div>
+      <p class="hint"><a href="sukromie.html" target="_blank" rel="noopener">Ochrana osobných údajov a pravidlá</a></p>
       <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>${ZScenes.PHOTOS[s.genre].more ? `, <a href="${ZScenes.PHOTOS[s.genre].more.page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].more.desc}</a>` : ""}, Unsplash (licencia Unsplash).</p>
     </div>`;
   $$(".theme-card", d).forEach((c) => (c.onclick = () => { s.genre = c.dataset.genre; if (visit) visit.genre = null; save(); applyTheme(); openSettings(); render(); }));
@@ -3319,7 +3333,9 @@ function openSettings() {
   $("#wgIn", d).onchange = (e) => { s.weekGoal = Math.min(7, Math.max(1, Math.round(+e.target.value || 5))); e.target.value = s.weekGoal; save(); render(); };
   $("#jkSw", d).onchange = (e) => { s.joker = e.target.checked; save(); render(); };
   const cs = $("[data-closeset]", d); if (cs) cs.addEventListener("click", () => d.close());
-  const lo = $("#logoutBtn", d); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const lo = $("#logoutBtn", d); if (lo) lo.onclick = () => logout(lo);
+  const da = $("#delAccBtn", d); if (da) da.onclick = openDeleteAccount;
+  const ov = $("#oldVersBtn", d); if (ov) ov.onclick = () => loadOldVersions(d);
   $$("[data-grant]", d).forEach((bt) => (bt.onclick = async () => {
     const msg = $("#grantMsg", d);
     bt.disabled = true;
@@ -3658,7 +3674,7 @@ async function loadAdmin() {
     const { data, error } = await sb.rpc("is_admin");
     isAdmin = !error && data === true;
   } catch { isAdmin = false; }
-  if (isAdmin) await loadAdminCount();
+  if (isAdmin) { await loadAdminCount(); await loadAdminSafety(); }
 }
 async function loadAdminCount() {
   try {
@@ -3724,13 +3740,15 @@ function renderAdmin() {
   const main = $("#main");
   if (!isAdmin) { main.innerHTML = `<section class="section"><h1>Návrhy kníh</h1><div class="empty"><h3>Sem má prístup len správkyňa databázy</h3></div></section>`; return; }
   main.innerHTML = `<section class="section admin">
-    <h1>Spoločná databáza kníh</h1>
-    <p class="muted">Knihy a opravy, ktoré poslali používateľky. Ostatným sa zobrazia vo vyhľadávaní až po schválení. Pred schválením môžeš údaje opraviť.</p>
+    <h1>Správa appky</h1>
+    <p class="muted">${adminTab === "nahlasenia" ? "Texty, ktoré niekto nahlásil. Vidíš len nahlásený text, nie celý rozhovor." : adminTab === "zalohy" ? "Zálohy knižníc všetkých používateliek." : "Knihy a opravy, ktoré poslali používateľky. Ostatným sa zobrazia vo vyhľadávaní až po schválení. Pred schválením môžeš údaje opraviť."}</p>
     <div class="lang-filter" role="group" aria-label="Zobraziť">
       <button type="button" data-atab="navrhy" aria-pressed="${adminTab === "navrhy"}">Čakajú na schválenie <span>${adminSugs.length}</span></button>
       <button type="button" data-atab="kniznica" aria-pressed="${adminTab === "kniznica"}">Schválené knihy</button>
+      ${safetyOn ? `<button type="button" data-atab="nahlasenia" aria-pressed="${adminTab === "nahlasenia"}">Nahlásenia <span>${adminOpenReports}</span></button>
+      <button type="button" data-atab="zalohy" aria-pressed="${adminTab === "zalohy"}">Zálohy</button>` : ""}
     </div>
-    <div id="adminBody">${adminTab === "navrhy"
+    <div id="adminBody">${adminTab === "nahlasenia" ? adminReportsHTML() : adminTab === "zalohy" ? adminBackupHTML() : adminTab === "navrhy"
       ? (adminSugs.length ? adminSugs.map(sugCard).join("") : `<div class="empty"><h3>Všetko vybavené</h3><p>Nový návrh sa tu objaví, keď niekto pridá knihu ručne alebo opraví jej údaje.</p></div>`)
       : `<div class="search-row" role="search"><label for="aq" class="sr">Hľadať v databáze</label><input id="aq" type="search" placeholder="Názov, autor alebo ISBN…" value="${esc(adminQ)}"></div>
          <div id="catList">${adminBooks ? (adminBooks.length ? adminBooks.map(catRow).join("") : `<div class="empty"><h3>Nič som nenašla</h3></div>`) : '<div class="skeleton"></div>'}</div>`}</div>
@@ -3748,6 +3766,7 @@ function renderAdmin() {
     } catch (e) { console.warn(e); }
   });
   $$(".sug-edit", main).forEach(bindAdminForm);
+  bindAdminSafety(main);
 }
 function bindAdminForm(form) {
   const card = form.closest("[data-sug], [data-cat]");
@@ -3828,6 +3847,304 @@ async function loadAdminBooks() {
   if (list) { list.innerHTML = adminBooks.length ? adminBooks.map(catRow).join("") : `<div class="empty"><h3>Nič som nenašla</h3></div>`; $$(".sug-edit", list).forEach(bindAdminForm); }
 }
 
+/* ---------- bezpečie: nahlasovanie, blokovanie, zmazanie účtu, zálohy (spustenie.sql) ---------- */
+let safetyOn = false;           // je spustený spustenie.sql?
+let mutedWhy = null, blocks = [], reports = [];
+let chatReporting = false;
+let adminReps = [], adminOpenReports = 0, backupInfo = null;
+const REPORT_REASONS = { harassment: "Obťažovanie alebo urážky", threat: "Vyhrážky alebo nenávisť", sexual: "Sexuálny obsah", spam: "Spam alebo podvod", illegal: "Niečo nezákonné", other: "Iný dôvod" };
+const REPORT_KIND = { message: "Správa v chate", note: "Odkaz v knižnici", rec: "Text pri odporúčaní" };
+const MUTED_MSG = "Písanie ostatným máš pozastavené. Dôvod nájdeš na Domove.";
+const isMuted = (e) => /zalozka_muted/.test(String((e && e.message) || ""));
+const OFFLINE_MSG = "Nepodarilo sa spojiť so serverom. Skús znova.";
+
+async function loadSafety() {
+  if (store !== CloudStore || !user) return;
+  try {
+    const [m, b, r] = await Promise.all([sb.rpc("my_mute"), sb.rpc("my_blocks"), sb.rpc("my_reports")]);
+    if (m.error || b.error || r.error) throw m.error || b.error || r.error;
+    safetyOn = true; mutedWhy = m.data ?? null; blocks = b.data || []; reports = r.data || [];
+    if (state.settings.onboarded && (route() === "priatelky" || route() === "kniznica" || (route() === "domov" && (mutedWhy !== null || inbox.length || notes.length))) && !document.querySelector("#main :focus") && !document.body.classList.contains("dragging")) render();
+  } catch (e) { if (!fnMissing(e)) console.warn("Bezpečie sa nenačítalo", e); }
+}
+function mutedHTML() {
+  return mutedWhy === null ? "" : `<section class="section"><div class="card admin-note"><b>Písanie ostatným máš pozastavené</b><span>${esc(mutedWhy)}</span><span class="muted">Knihy, police aj štatistiky fungujú ďalej. Ak nesúhlasíš, <a href="sukromie.html#kontakt" target="_blank" rel="noopener">napíš nám</a>.</span></div></section>`;
+}
+const reportResult = (r) => (r.status !== "done" ? "čaká na kontrolu" : r.action === "none" ? `skontrolované, text ostal${r.reply ? ": " + r.reply : ""}` : r.action === "mute" ? "text zmazaný, autorka má písanie pozastavené" : "text zmazaný");
+function safetyListHTML() {
+  if (!blocks.length && !reports.length) return "";
+  return `<details class="safety-list"><summary>Zablokované a nahlásenia</summary>
+    ${blocks.length ? `<ul>${blocks.map((b) => `<li><span>${esc(b.name || "Bez mena")}</span><button type="button" class="btn quiet small" data-unblock="${esc(b.blocked)}">Odblokovať</button></li>`).join("")}</ul>` : ""}
+    ${reports.length ? `<ul>${reports.map((r) => `<li><span>${REPORT_KIND[r.kind] || "Text"} „${esc(clip(r.body, 60))}“<br><small class="muted">${esc(reportResult(r))}</small></span></li>`).join("")}</ul>` : ""}</details>`;
+}
+
+function setChatReporting(on) {
+  chatReporting = on;
+  const btn = $("#chatReport"), hint = $("#chatReportHint"); if (!btn) return;
+  btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "Hotovo" : "Nahlásiť";
+  const any = ((chatMsgs[chatWith] || {}).list || []).some((m) => m.sender !== user.id);
+  hint.textContent = any ? "Vyber správu, ktorú chceš nahlásiť. Správkyňa uvidí len tú jednu." : "Zatiaľ ti tu nič neprišlo, nie je čo nahlásiť.";
+  hint.hidden = !on; paintChat(false);
+}
+function openReport(kind, id) {
+  const src = kind === "message" ? Object.values(chatMsgs).flatMap((b) => b.list).find((m) => String(m.id) === id)
+    : kind === "note" ? noteById(id) : inbox.find((r) => String(r.id) === id);
+  if (!src) return;
+  const who = kind === "message" ? src.sender : kind === "note" ? src.author : src.from_user;
+  const d = $("#miniDlg");
+  d.setAttribute("aria-label", "Nahlásiť");
+  d.innerHTML = `<form method="dialog" class="sheet-head"><h2>Nahlásiť</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body report-form" id="repForm">
+      <blockquote class="rep-text">${esc(clip(src.body || src.note || "Odporúčanie knihy", 300))}</blockquote>
+      <fieldset><legend>Čo je zle?</legend>${Object.entries(REPORT_REASONS).map(([k, v]) => `<label class="agree"><input type="radio" name="reason" value="${k}" required><span>${v}</span></label>`).join("")}</fieldset>
+      <label>Chceš niečo dodať? (nepovinné)<textarea name="note" maxlength="500" rows="2"></textarea></label>
+      ${who ? `<label class="agree"><input type="checkbox" name="block"><span>Zároveň ju zablokovať<br><small class="muted">Odoberie sa z priateliek a už ti nenapíše. Nedozvie sa o tom.</small></span></label>` : ""}
+      <p class="hint">Správkyňa uvidí tento text, tvoje meno a dôvod. Tej, ktorú nahlasuješ, nič nepríde.</p>
+      <button class="btn" style="width:100%">Poslať nahlásenie</button><p class="hint warn" role="alert" id="repMsg"></p>
+    </form>`;
+  d.showModal();
+  $("#repForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), msg = $("#repMsg", d), btn = e.target.querySelector("button");
+    btn.disabled = true; msg.textContent = "";
+    try {
+      const { data, error } = await sb.rpc("report_content", { p_kind: kind, p_id: +id, p_reason: f.get("reason"), p_note: String(f.get("note") || "") });
+      if (error) throw error;
+      if (data !== "ok" && data !== "already") { msg.textContent = { too_many: "Dnes si nahlásila veľa vecí. Skús zajtra.", not_found: "Tento text už neexistuje." }[data] || "Nahlásenie sa nepodarilo poslať."; btn.disabled = false; return; }
+      let blocked = false;
+      if (who && f.get("block")) blocked = await doBlock(who);
+      d.close();
+      if (chatReporting) setChatReporting(false);
+      toast(who && f.get("block") && !blocked ? "Nahlásené, ale zablokovať sa ju nepodarilo. Skús to na jej karte." : data === "already" ? "Toto si už nahlásila, čaká na kontrolu." : blocked ? "Nahlásené a zablokovaná." : "Ďakujem, nahlásenie skontroluje správkyňa.");
+      loadSafety();
+    } catch (err) { console.error(err); msg.textContent = OFFLINE_MSG; btn.disabled = false; }
+  };
+}
+async function doBlock(who) {
+  try {
+    const { data, error } = await sb.rpc("block_user", { p_user: who });
+    if (error || data !== "ok") throw error || data;
+  } catch (e) { console.error(e); return false; }
+  friendsList = friendsList.filter((f) => f.friend !== who); delete friendBooks[who]; delete chats[who];
+  inbox = inbox.filter((r) => r.from_user !== who);
+  if (chatWith === who && $("#chatDlg").open) $("#chatDlg").close();
+  updateFriendsBadge();
+  await loadSafety(); render();
+  return true;
+}
+async function blockUser(who, btn) {
+  if (!btn.dataset.sure) { btn.dataset.sure = "1"; btn.textContent = "Naozaj zablokovať?"; btn.classList.add("danger"); return; }
+  btn.disabled = true;
+  if (await doBlock(who)) { if ($("#bookDlg").open) $("#bookDlg").close(); toast("Zablokovaná. Už ti nenapíše ani nepošle žiadosť."); }
+  else { btn.disabled = false; toast(OFFLINE_MSG); }
+}
+async function unblockUser(who) {
+  try {
+    const { error } = await sb.rpc("unblock_user", { p_user: who });
+    if (error) throw error;
+    blocks = blocks.filter((b) => b.blocked !== who); render(); toast("Odblokovaná. Ak chceš byť znova priateľky, pošli jej žiadosť.");
+  } catch (e) { console.error(e); toast(OFFLINE_MSG); }
+}
+
+/* odhlásenie a zmazanie účtu: knihy nenechať v prehliadači ďalšiemu človeku */
+function clearLocal() {
+  clearTimeout(saveTimer);
+  [LS_KEY, OWNER_KEY, REC_KEY].forEach((k) => localStorage.removeItem(k));
+}
+async function logout(btn) {
+  btn.disabled = true;
+  clearTimeout(saveTimer);
+  try { await CloudStore.save(state); } catch (e) {
+    console.error(e); btn.disabled = false;
+    toast("Posledné zmeny sa nepodarilo uložiť. Skontroluj internet a odhlás sa znova."); return;
+  }
+  clearLocal();
+  await sb.auth.signOut({ scope: "local" });
+  location.reload();
+}
+async function removeMyFiles() {
+  const box = sb.storage.from("navrhy-obalok");
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await box.list(user.id, { limit: 100 });
+    if (error) throw error;
+    if (!data || !data.length) return;
+    const r = await box.remove(data.map((f) => `${user.id}/${f.name}`));
+    if (r.error) throw r.error;
+  }
+}
+function openDeleteAccount() {
+  const d = $("#miniDlg"), email = user.email;
+  $("#setDlg").close();
+  d.setAttribute("aria-label", "Zmazať účet");
+  d.innerHTML = `<form method="dialog" class="sheet-head"><h2>Zmazať účet</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <form class="sheet-body report-form" id="delForm">
+      <p>Natrvalo sa zmaže <b>${nKnih(state.books.length)}</b>, poznámky, citáty, kredity, dekorácie, priateľky aj správy. Správy zmiznú aj tým, s ktorými si si písala. <b>Vrátiť sa to nedá.</b></p>
+      <p class="hint">Ak si knihy chceš nechať, najprv si ich stiahni v Nastavenia → Záloha.</p>
+      <input type="email" value="${esc(email)}" autocomplete="username" hidden>
+      <label>Potvrď heslom<input type="password" name="pw" autocomplete="current-password" required></label>
+      <button class="btn danger" style="width:100%">Natrvalo zmazať účet</button><p class="hint warn" role="alert" id="delMsg"></p>
+    </form>`;
+  d.showModal();
+  $("#delForm", d).onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = $("#delMsg", d), btn = e.target.querySelector("button");
+    btn.disabled = true; msg.textContent = "Chvíľku…";
+    try {
+      const { error: bad } = await sb.auth.signInWithPassword({ email, password: String(new FormData(e.target).get("pw")) });
+      if (bad) { msg.textContent = /Invalid login/i.test(bad.message) ? "Nesprávne heslo." : OFFLINE_MSG; btn.disabled = false; return; }
+      clearTimeout(saveTimer);
+      await removeMyFiles();
+      const { data, error } = await sb.rpc("delete_my_account");
+      if (error) throw error;
+      if (data !== "ok") { msg.textContent = data === "admin" ? "Účet správkyne sa odtiaľto zmazať nedá, appka by ostala bez správy." : "Účet sa nepodarilo zmazať. Skús to znova."; btn.disabled = false; return; }
+    } catch (err) { console.error(err); msg.textContent = "Účet sa nepodarilo zmazať. Skontroluj internet a skús to znova."; btn.disabled = false; return; }
+    clearLocal(); store = LocalStore; state = defaults();
+    clearInterval(chatPoll);
+    try { await sb.auth.signOut({ scope: "local" }); } catch { /* účet už neexistuje */ }
+    d.close(); document.body.classList.add("bare"); document.body.classList.remove("cloud"); applyTheme();
+    $("#main").innerHTML = `<div class="empty" style="margin-top:10vh"><h1>Účet je zmazaný</h1><p>Tvoje knihy a údaje sú preč. Ďakujeme, že si čítala s nami.</p><button class="btn" id="byeBtn">Na úvod</button></div>`;
+    $("#byeBtn").onclick = () => { location.hash = ""; location.reload(); };
+  };
+}
+
+/* staršie verzie knižnice, ktoré sa odkladajú samy */
+async function loadOldVersions(d) {
+  const box = $("#oldVers", d);
+  box.innerHTML = `<p class="hint">Hľadám staršie verzie…</p>`;
+  try {
+    const { data, error } = await sb.rpc("my_backups");
+    if (error) throw error;
+    const when = (iso) => new Date(iso).toLocaleString("sk-SK", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    box.innerHTML = (data || []).length ? `<p class="hint">Teraz máš ${nKnih(state.books.length)}. Knižnica sa odkladá každú noc, keď sa v nej niečo zmení.</p><ul>${data.map((b) => `<li><span>${when(b.data_at)}<br><small class="muted">${nKnih(b.books)}</small></span><button class="btn ghost small" data-ver="${b.id}">Vrátiť</button></li>`).join("")}</ul>`
+      : `<p class="hint">Zatiaľ tu nič nie je. Prvá verzia sa odloží dnes v noci.</p>`;
+    $$("[data-ver]", box).forEach((bt) => (bt.onclick = async () => {
+      bt.disabled = true;
+      try {
+        const r = await sb.rpc("my_backup", { p_id: +bt.dataset.ver });
+        if (r.error || !r.data || !Array.isArray(r.data.books)) throw r.error || "empty";
+        const prev = JSON.parse(JSON.stringify(state));
+        state = { ...defaults(), ...r.data, settings: { ...defaults().settings, ...(r.data.settings || {}) } };
+        if (credits && !credits.missing) syncInventory();
+        save(); applyTheme(); render(); d.close();
+        toast(`Vrátená staršia verzia, ${nKnih(state.books.length)}.`, { label: "Späť", fn: () => { state = prev; save(); applyTheme(); render(); } });
+      } catch (e) { console.error(e); bt.disabled = false; toast(OFFLINE_MSG); }
+    }));
+  } catch (e) { console.error(e); box.innerHTML = `<p class="hint">${OFFLINE_MSG}</p>`; }
+}
+
+/* správkyňa: nahlásenia a zálohy */
+async function loadAdminSafety() {
+  if (!isAdmin || !safetyOn) return;
+  try {
+    const [r, b] = await Promise.all([sb.rpc("admin_reports"), sb.rpc("admin_backup_status")]);
+    if (!r.error) { adminReps = r.data || []; adminOpenReports = adminReps.filter((x) => x.status === "open").length; }
+    if (!b.error) backupInfo = b.data;
+  } catch (e) { console.warn(e); }
+  if (route() === "domov" || route() === "navrhy") render();
+}
+const daysAgo = (iso) => (iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : Infinity);
+const agoText = (iso) => { const n = daysAgo(iso); return n === Infinity ? "ešte nikdy" : n < 1 ? "za posledných 24 hodín" : `pred ${n} ${n === 1 ? "dňom" : "dňami"}`; };
+const adminNote = (tab, title, text) => `<section class="section"><a class="card admin-note" href="#navrhy" data-admintab="${tab}"><b>${title}</b><span class="muted">${text}</span></a></section>`;
+function adminNotesHTML() {
+  if (!isAdmin || !safetyOn) return "";
+  const n = adminOpenReports;
+  return (n ? adminNote("nahlasenia", n === 1 ? "1 nahlásenie čaká na kontrolu" : n < 5 ? `${n} nahlásenia čakajú na kontrolu` : `${n} nahlásení čaká na kontrolu`, "Niekto nahlásil správu alebo odkaz.") : "")
+    + (backupInfo && daysAgo(backupInfo.nightly_at) > 2 ? adminNote("zalohy", "Nočné zálohy nebežia", "Pozri, čo s tým.") : "")
+    + (backupInfo && daysAgo(backupInfo.download_at) >= 7 ? adminNote("zalohy", "Čas stiahnuť zálohu", "Raz za týždeň si ulož kópiu knižníc mimo Supabase.") : "");
+}
+document.addEventListener("click", (e) => { const a = e.target.closest("[data-admintab]"); if (a) adminTab = a.dataset.admintab; }, true);
+
+function adminReportsHTML() {
+  if (!adminReps.length) return `<div class="empty"><h3>Nič nahlásené</h3><p>Keď niekto nahlási správu alebo odkaz, objaví sa tu.</p></div>`;
+  const who = (n, m) => (n || m ? `${esc(n || m)}${n && m ? ` (${esc(m)})` : ""}` : "zmazaný účet");
+  return adminReps.map((r) => `<article class="card sug" data-rep="${r.id}">
+    <header class="sug-head"><span class="chip">${REPORT_REASONS[r.reason] || "Iný dôvod"}</span><span class="muted">${REPORT_KIND[r.kind]} · nahlásené ${sugWhen(r.created_at)}</span></header>
+    <blockquote class="rep-text">${esc(r.body) || "<i>bez textu</i>"}</blockquote>
+    <p>Napísala: <b>${who(r.reported_name, r.reported_email)}</b>${r.reports_total > 1 ? `, nahlásená ${r.reports_total}×` : ""}<br><span class="muted">Nahlásila: ${who(r.reporter_name, r.reporter_email)}</span></p>
+    ${r.note ? `<p class="sug-note">„${esc(r.note)}“</p>` : ""}
+    ${r.status === "open" ? `<form><label>Vysvetlenie<textarea name="reply" rows="2" maxlength="500" placeholder="Prečo tak rozhoduješ"></textarea></label>
+      <p class="hint">Pri pozastavení ho uvidí tá, ktorá text napísala. Keď text necháš, uvidí ho tá, ktorá nahlásila.</p>
+      <div class="row"><button type="button" class="btn ghost small" data-repact="none">Nechať tak</button><button type="button" class="btn small" data-repact="delete">Zmazať text</button><button type="button" class="btn danger small" data-repact="mute">Zmazať a pozastaviť písanie</button></div><p class="hint warn" data-err role="alert"></p></form>`
+    : `<p class="hint">Vybavené: ${{ none: "text ostal", delete: "text zmazaný", mute: "text zmazaný, písanie pozastavené" }[r.action] || ""}${r.reply ? `. „${esc(r.reply)}“` : ""}</p>`}
+    ${r.muted ? `<button type="button" class="btn ghost small" data-unmute="${esc(r.reported)}">Znova povoliť písanie</button>` : ""}
+  </article>`).join("");
+}
+function adminBackupHTML() {
+  const b = backupInfo;
+  if (!b) return `<div class="empty"><h3>Stav záloh sa nepodarilo načítať</h3></div>`;
+  const mb = Math.round(b.db_bytes / 1048576), late = daysAgo(b.nightly_at) > 2;
+  return `<div class="card sug"><h3>Automaticky každú noc</h3>
+      <p>Naposledy ${agoText(b.nightly_at)}. ${late ? "<b>Zálohovanie nebeží.</b> V Supabase otvor Database → Extensions, zapni <b>pg_cron</b> a znova spusti súbor spustenie.sql." : "Každá používateľka si staršiu verziu vráti sama v Nastavenia → Záloha."}</p>
+      <p class="hint">Účtov: ${b.users}. Databáza zaberá ${mb} MB z 500 MB, ktoré sú zadarmo.</p></div>
+    <div class="card sug"><h3>Kópia u teba</h3>
+      <p>Naposledy stiahnutá ${agoText(b.download_at)}. Chráni pred tým, že by sa stratil celý projekt v Supabase, preto si ju stiahni raz za týždeň.</p>
+      <p class="hint">V súbore sú e-maily, knihy, poznámky a citáty všetkých. Nikomu ho neposielaj, ulož ho len u seba a súbory staršie ako 30 dní maž. Súkromné správy a heslá v ňom nie sú.</p>
+      <div class="row"><button type="button" class="btn" id="bkDown">Stiahnuť zálohu</button><label class="btn ghost">Obnoviť zo súboru<input type="file" accept="application/json,.json" id="bkUp" class="sr"></label></div>
+      <p class="hint" id="bkMsg" role="status"></p></div>`;
+}
+function bindAdminSafety(main) {
+  $$("[data-rep]", main).forEach((card) => {
+    const err = $("[data-err]", card), id = +card.dataset.rep;
+    $$("[data-repact]", card).forEach((bt) => (bt.onclick = async () => {
+      const reply = $("[name=reply]", card).value.trim(), act = bt.dataset.repact;
+      if (act === "mute" && !reply) { err.textContent = "Napíš dôvod, aby vedela, prečo má písanie pozastavené."; $("[name=reply]", card).focus(); return; }
+      if (act !== "none" && !bt.dataset.sure) { bt.dataset.sure = "1"; bt.textContent = "Naozaj?"; return; }
+      $$("button", card).forEach((x) => (x.disabled = true));
+      const { data, error } = await sb.rpc("admin_resolve_report", { p_id: id, p_action: act, p_reply: reply });
+      if (error || (data !== "ok" && data !== "not_found")) { err.textContent = data === "is_admin" ? "Správkyni sa písanie pozastaviť nedá." : "Nepodarilo sa uložiť. Skús znova."; $$("button", card).forEach((x) => (x.disabled = false)); return; }
+      toast("Vybavené."); loadAdminSafety();
+    }));
+    const un = $("[data-unmute]", card);
+    if (un) un.onclick = async () => { un.disabled = true; const { error } = await sb.rpc("admin_unmute", { p_user: un.dataset.unmute }); toast(error ? OFFLINE_MSG : "Písanie je znova povolené."); loadAdminSafety(); };
+  });
+  const down = $("#bkDown", main), up = $("#bkUp", main);
+  if (down) down.onclick = async () => {
+    down.disabled = true;
+    try { await downloadBackup((t) => { $("#bkMsg").textContent = t; }); toast("Záloha je stiahnutá."); await loadAdminSafety(); }
+    catch (e) { console.error(e); const m = $("#bkMsg"); if (m) m.textContent = "Zálohu sa nepodarilo stiahnuť. Skús znova."; down.disabled = false; }
+  };
+  if (up) up.onchange = () => {
+    const f = up.files[0]; if (!f) return;
+    const m = $("#bkMsg");
+    m.innerHTML = `Obnoviť zo súboru ${esc(f.name)}? Doplnia sa len účty, ktoré teraz nemajú žiadne knihy, nič sa neprepíše. <button type="button" class="btn small" id="bkGo">Obnoviť</button>`;
+    $("#bkGo").onclick = async () => {
+      try { m.textContent = "Obnovujem…"; m.textContent = await restoreBackup(f, (t) => { m.textContent = t; }); }
+      catch (e) { console.error(e); m.textContent = e === "format" ? "Toto nie je záloha celej appky." : "Obnova sa prerušila. Môžeš ju spustiť znova, nič sa nezdvojí."; }
+      up.value = "";
+    };
+  };
+}
+async function downloadBackup(say) {
+  const shared = await sb.rpc("admin_backup_shared");
+  if (shared.error) throw shared.error;
+  const users = [];
+  for (let after = null; ;) {
+    const { data, error } = await sb.rpc("admin_backup_users", { p_after: after, p_n: 10 });
+    if (error) throw error;
+    if (!data || !data.length) break;
+    users.push(...data); after = data[data.length - 1].id;
+    say(`Sťahujem… ${users.length} z ${backupInfo.users} účtov`);
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "zalozka-vsetko", version: 1, made_at: new Date().toISOString(), ...shared.data, users })], { type: "application/json" }));
+  a.download = `moja-policka-vsetky-kniznice-${today()}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const done = await sb.rpc("admin_backup_done"); if (done.error) throw done.error;
+}
+async function restoreBackup(file, say) {
+  let d; try { d = JSON.parse(await file.text()); } catch { throw "format"; }
+  if (d.app !== "zalozka-vsetko" || !Array.isArray(d.users)) throw "format";
+  const n = { ok: 0, skipped: 0, no_account: 0 }; let failed = 0;
+  for (const u of d.users) {
+    const { data, error } = await sb.rpc("admin_restore_user", { p: u });
+    if (error) { console.error(error); failed++; } else n[data] = (n[data] || 0) + 1;
+    say(`Obnovujem… ${n.ok + n.skipped + n.no_account + failed} z ${d.users.length}`);
+  }
+  const { data: sh, error } = await sb.rpc("admin_restore_shared", { p: { catalog: d.catalog, friendships: d.friendships, blocks: d.blocks, users: d.users.map((u) => ({ id: u.id, email: u.email })) } });
+  if (error) throw error;
+  return `Hotovo. Obnovené knižnice: ${n.ok}. Bez zmeny (už majú knihy alebo boli prázdne): ${n.skipped}. Zatiaľ bez účtu: ${n.no_account}${failed ? `. Nepodarilo sa: ${failed}` : ""}. Doplnené knihy v databáze: ${sh.catalog}, priateľstvá: ${sh.friendships}.`;
+}
+
 /* ---------- auth screen ---------- */
 /* ukážka zariadenej poličky pre nových návštevníkov (len na pozretie) */
 const DEMO_SHELF = [
@@ -3875,6 +4192,7 @@ function renderAuth(mode = "welcome", note = "") {
         </div>
         ${demoShelfHTML()}
       </div>
+      <p class="welcome-foot"><a href="sukromie.html">Ochrana osobných údajov a pravidlá</a></p>
     </section>`;
     $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));
     return;
@@ -3887,6 +4205,7 @@ function renderAuth(mode = "welcome", note = "") {
         <form id="authForm" class="grid2" style="grid-template-columns:minmax(0,1fr)">
           <label>E-mail<input type="email" name="email" autocomplete="email" required></label>
           ${mode !== "reset" ? `<label>Heslo<input type="password" name="pw" autocomplete="${mode === "login" ? "current-password" : "new-password"}" minlength="6" required></label>` : ""}
+          ${mode === "signup" ? `<label class="agree"><input type="checkbox" name="agree" required><span>Mám aspoň 16 rokov a súhlasím s <a href="sukromie.html#pravidla" target="_blank" rel="noopener">pravidlami</a>. Čo sa deje s mojimi údajmi, je v <a href="sukromie.html" target="_blank" rel="noopener">zásadách ochrany údajov</a>.</span></label>` : ""}
           <button class="btn">${mode === "login" ? "Prihlásiť sa" : mode === "signup" ? "Vytvoriť účet" : "Poslať odkaz"}</button>
           <p class="hint" role="alert" id="authMsg">${esc(note)}</p>
         </form>
@@ -3943,6 +4262,9 @@ document.addEventListener("click", async (e) => {
   else if (ds.noteplace) placeGift(ds.noteplace);
   else if (ds.noteseen) { seenNote(ds.noteseen); render(); }
   else if (ds.notedel) deleteNote(ds.notedel, t);
+  else if (ds.report) openReport(...ds.report.split(":"));
+  else if (ds.block) blockUser(ds.block, t);
+  else if (ds.unblock) unblockUser(ds.unblock);
   else if (ds.chat) openChat(ds.chat);
   else if (ds.friendCancel) cancelFriend(ds.friendCancel);
   else if (ds.progress) openProgress(ds.progress);
@@ -3986,15 +4308,14 @@ addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("dialog[open]") && state.settings.onboarded) { e.preventDefault(); openAdd(); }
 });
 
-/* ---------- anonymous visit counter (own Supabase table, no IPs) ---------- */
+/* ---------- visit counter (own Supabase table, no IPs, nothing stored in the browser) ---------- */
 async function logVisit() {
   if (!sb) return;
   try {
-    if (sessionStorage.getItem("zalozka:visit")) return;
-    sessionStorage.setItem("zalozka:visit", "1");
-    let v = localStorage.getItem("zalozka:visitor");
-    if (!v) { v = uid() + uid(); localStorage.setItem("zalozka:visitor", v); }
-    await sb.from("visits").insert({ visitor: v, user_id: user ? user.id : null });
+    ["zalozka:visitor"].forEach((k) => localStorage.removeItem(k)); // staršie verzie si tu pamätali číslo prehliadača
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (nav && nav.type === "reload") return;
+    await sb.from("visits").insert({ visitor: user ? user.id : uid() + uid(), user_id: user ? user.id : null });
   } catch (e) { /* counting must never break the app */ }
 }
 
@@ -4024,6 +4345,9 @@ let cloudStarted = false;
 async function startCloud(local) {
   if (cloudStarted) return; cloudStarted = true;
   store = CloudStore;
+  // knihy v tomto prehliadači patria inému účtu: neprenášať ich do tohto
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner && owner !== user.id) local = null;
   $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
   try {
     let remote = await CloudStore.load();
@@ -4034,17 +4358,22 @@ async function startCloud(local) {
     }
     state = { ...defaults(), ...remote, settings: { ...defaults().settings, ...(remote.settings || {}) } };
   } catch (e) {
+    // nepokračovať s prázdnou knižnicou: prvé uloženie by prepísalo knihy v účte
     console.error(e);
-    toast("Nepodarilo sa načítať knihy z účtu. Skontroluj internet.");
-    state = { ...defaults(), ...(local || {}) };
+    store = LocalStore;
+    document.body.classList.add("bare");
+    $("#main").innerHTML = '<div class="empty" style="margin-top:10vh"><h3>Knihy sa nepodarilo načítať</h3><p>Sú v bezpečí v tvojom účte. Skontroluj internet a skús to znova.</p><button class="btn" id="retryLoad">Skúsiť znova</button></div>';
+    $("#retryLoad").onclick = () => location.reload();
+    return;
   }
+  try { localStorage.setItem(OWNER_KEY, user.id); } catch { /* plné úložisko */ }
   document.body.classList.add("cloud");
   applyTheme(); render();
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });
   loadCredits();
   loadNotes(true);
-  loadAdmin();
+  loadSafety().then(loadAdmin);
   findCovers();
 }
 function setNewPassword() {

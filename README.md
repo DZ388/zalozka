@@ -77,9 +77,19 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `kredity.sql` **→ Run**. Ceny dekorácií sa dajú zmeniť v tom istom súbore.
 - Testovanie obchodu (len správkyňa): spusti aj `admin-kredity.sql`. Potom v **Nastavenia → Účet → Testovacie kredity** si pripíšeš +1 000 / +5 000 / +20 000 kreditov alebo ich vynuluješ.
 
+## Pred verejným spustením: súkromie, bezpečie a zálohy
+- Raz treba zapnúť v Supabase (až po všetkých ostatných súboroch): **SQL Editor → New query →** vlož celý obsah súboru `spustenie.sql` **→ Run**.
+- **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
+- **Nahlasovanie:** v chate, pri odkazoch v knižnici a pri odporúčaniach. Správkyňa vidí nahlásený text v **Nastavenia → Správa appky → Nahlásenia** a rozhodne, či ostane, zmaže sa, alebo sa autorke pozastaví písanie.
+- **Blokovanie:** zablokovaná sa odoberie z priateliek a jej ďalšie žiadosti a odporúčania sa potichu zahodia.
+- **Nočné zálohy:** databáza si odkladá zmenené knižnice (posledné 2 verzie a jednu z každého týždňa, najviac 3 týždne). Každá si staršiu verziu vráti v **Nastavenia → Záloha**.
+- **Kópia mimo Supabase:** správkyňa si ju raz za týždeň stiahne v **Správa appky → Zálohy**, appka to pripomenie. Súbor obsahuje osobné údaje, **nikdy ho nenahrávaj do tohto repozitára**. Súkromné správy v ňom nie sú. Obrázky schválených obálok sa nezálohujú.
+- **Keď sa stratí celý projekt:** v novom projekte spusti všetky SQL súbory, zapíš sa medzi správkyne, nechaj ostatné znova sa zaregistrovať tým istým e-mailom a v Zálohách daj **Obnoviť zo súboru**. Dá sa to opakovať, existujúce knihy sa neprepíšu.
+- Zásady a pravidlá sú na stránke `sukromie.html`. Keď pribudne nová služba alebo sa začnú ukladať nové údaje, treba ich tam dopísať.
+
 ## Spoločná databáza kníh (so schvaľovaním)
 - Keď niekto pridá knihu ručne (prepínač „Poslať knihu aj do spoločnej databázy“), nahrá vlastnú obálku alebo klikne v detaile knihy na **Opraviť údaje knihy**, uloží sa **návrh**. U neho sa zmena prejaví hneď, ostatným až po schválení.
-- Schvaľuje správkyňa: **Nastavenia → Spoločná databáza kníh** (alebo upozornenie na Domove). Pri návrhu môže údaje opraviť, vybrať obálku, schváliť alebo zamietnuť. V záložke **Schválené knihy** sa dá kniha upraviť alebo zmazať.
+- Schvaľuje správkyňa: **Nastavenia → Správa appky** (alebo upozornenie na Domove). Pri návrhu môže údaje opraviť, vybrať obálku, schváliť alebo zamietnuť. V záložke **Schválené knihy** sa dá kniha upraviť alebo zmazať.
 - Schválené knihy sa vo vyhľadávaní ukazujú ako prvé (so štítkom **Overená**) a nahradia tú istú knihu z Google alebo z knižníc.
 - Fotky z návrhov sú v súkromnom úložisku (vidí ich len autorka návrhu a správkyňa). Až po schválení sa obálka skopíruje do verejného úložiska. Max. 500 kB na fotku, appka ich zmenšuje. Jedna používateľka môže poslať max. 30 návrhov za deň.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `databaza.sql` **→ Run**. Potom ešte jeden riadok, ktorý ťa urobí správkyňou (svoj prihlasovací e-mail):
@@ -92,6 +102,8 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
 - `temy-dekoracie.sql` – 6 dekorácií k novým žánrovým témam (stačí spustiť raz)
+- `spustenie.sql` – zmazanie účtu, nahlasovanie, blokovanie a zálohy
+- `sukromie.html` – ochrana osobných údajov a pravidlá
 - `prostredia-dekoracie.sql` – 5 dekorácií k prostrediam: chata, kaviareň, les, pláž, jeseň (stačí spustiť raz)
 - `navsteva.sql` – databáza pre návštevy knižnice, odkazy a darčeky
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)

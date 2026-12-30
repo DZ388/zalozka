@@ -1267,6 +1267,31 @@ html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .d
 .slip .row{gap:8px}
 @media (max-width:560px){.visit-acts{width:100%}.visit-acts .btn{flex:1}.visit-book{grid-template-columns:88px minmax(0,1fr)}}
 
+/* bezpečie: nahlasovanie, blokovanie, zálohy, zmazanie účtu */
+.agree{display:flex;align-items:flex-start;gap:10px;font-weight:500;font-size:14.5px;line-height:1.45;padding:4px 0}
+.agree input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.agree a,.welcome-foot a,.admin-note a{color:inherit;text-decoration:underline}
+.welcome-foot{text-align:center;margin:16px 0 0;font-size:14px}
+.welcome-foot a{display:inline-block;padding:10px 14px;border-radius:999px;background:var(--surface);color:var(--ink)}
+.chat-report-hint{margin:0;padding:10px 16px;font-size:14px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.chat-report-hint[hidden]{display:none}
+.report-form{display:grid;gap:14px}
+.report-form p{margin:0}
+.report-form [hidden]{display:none}
+.report-form fieldset{border:0;margin:0;padding:0}
+.report-form legend{font-weight:600;padding:0;margin-bottom:4px}
+.report-form fieldset .agree{min-height:36px;align-items:center;padding:2px 0}
+.report-form textarea{width:100%}
+.rep-text{margin:0 0 10px;padding:10px 14px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:0 10px 10px 0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:180px;overflow:auto}
+.safety-list{margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.safety-list summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.safety-list summary::before{content:"›";margin-right:8px;transition:transform .15s}
+.safety-list[open] summary::before{transform:rotate(90deg)}
+.safety-list ul,.old-vers ul{list-style:none;margin:6px 0;padding:0}
+.safety-list li,.old-vers li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.old-vers{margin-top:8px}
+.sug .hint+.row{margin-top:12px}
+
 /* ===== Obrázok na zdieľanie ===== */
 .share-body{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:start}
 .share-prev{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center}
