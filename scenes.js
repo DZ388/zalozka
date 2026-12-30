@@ -18,6 +18,13 @@
     mythology: { id: "photo-1520283451192-c3b05d7db25b", ar: .6667, x: .4, y: .35, page: "https://unsplash.com/photos/white-concrete-temple-frame-near-body-of-water-3qPfYTosbWE", desc: "Poseidónov chrám pri západe slnka" },
     youngadult: { id: "photo-1786520809454-f2a77271d908", ar: .5625, x: .5, y: .5, page: "https://unsplash.com/photos/city-skyline-view-through-window-Malq0qB8028", desc: "Izba s výhľadom na večerné mesto" },
     adventure: { id: "photo-1791192777011-787017bf3b72", ar: .625, x: .68, y: .5, page: "https://unsplash.com/photos/naval-cannon-and-desk-in-cabin-NBF32XEUiI8", desc: "Kajuta na starej lodi" },
+    // prostredia
+    chalet: { id: "photo-1698933787104-3f91cf25909c", ar: .6669, x: .64, y: .5, page: "https://unsplash.com/photos/a-wood-burning-stove-inside-of-a-wooden-cabin-DYMlVra-Tgw", desc: "Horská chata s krbom" },
+    cafe: { id: "photo-1676483489320-534657bdb0f6", ar: .618, x: .3, y: .6, page: "https://unsplash.com/photos/a-cup-of-coffee-and-a-piece-of-bread-on-a-window-sill-igf2Wko-1M8", desc: "Šálka kávy pri okne v daždi" },
+    forest: { id: "photo-1578255001019-50dd6f5ab2bd", ar: 1.2625, x: .5, y: .72, page: "https://unsplash.com/photos/green-trees-during-daytime-F-090HMWOw0", desc: "Machový les" },
+    // pláž je zámerne o niečo nižšia než originál (1.5), aby sa na obrazovku zmestil obzor aj pena
+    beach: { id: "photo-1491378630646-3440efa57c3b", ar: 1.2, x: .5, y: .3, page: "https://unsplash.com/photos/seashore-under-clear-blue-sky-during-daytime-g0Qdolm3K14", desc: "Morské pobrežie" },
+    autumn: { id: "photo-1701905365018-da6f66042ee6", ar: 1.78125, x: .56, y: .64, page: "https://unsplash.com/photos/a-park-bench-surrounded-by-fallen-leaves-and-trees-wvx6-GPlWO8", desc: "Lavička v jesennom parku" },
   };
   const STARS = "photo-1465101162946-4377e57745c3";
   const fullUrl = (id, w) => `https://images.unsplash.com/${id}?auto=format&w=${w}&q=72`;
@@ -194,6 +201,61 @@
       motes(small ? 10 : 24, "gold");
     }
 
+    if (genre === "chalet") {
+      // na mobile sa okno nezmestí vedľa krbu, preto pohľad pomaly prejde od ohňa k oknu a späť
+      if (W < stage.offsetWidth * .7) { stage.classList.add("pan"); stage.style.setProperty("--pan", `${W - stage.offsetWidth - stage.offsetLeft}px`); }
+      const win = el("snowwin");
+      for (let i = 0; i < (small ? 24 : 46); i++)
+        win.appendChild(el("snow", `left:${rnd(-10, 105)}%;--sz:${rnd(2.5, 8)}px;--dx:${rnd(-30, 30)}px;opacity:${rnd(.65, 1)};animation-duration:${rnd(6, 13)}s;animation-delay:-${rnd(0, 13)}s`));
+      stage.appendChild(win);
+      stage.append(el("firelight"), el("firecore"));
+      for (let i = 0; i < 9; i++)
+        stage.appendChild(el("ember", `left:${rnd(55.5, 62.5)}%;top:${rnd(58, 64)}%;--dx:${rnd(-14, 14)}px;animation-duration:${rnd(1.8, 4)}s;animation-delay:-${rnd(0, 4)}s`));
+      lamp(22.3, 48.5, 24); lamp(89, 85, 7);
+      motes(small ? 8 : 18, "gold");
+    }
+
+    if (genre === "cafe") {
+      stage.appendChild(el("cafewarm"));
+      for (const k of ["up", "low"]) {
+        const pane = el("pane " + k);
+        for (let i = 0; i < (k === "low" ? 11 : 3); i++)
+          pane.appendChild(el("cafelight", `left:${rnd(2, 92)}%;top:${rnd(5, 65)}%;--sz:${rnd(3, 10)}vmin;animation-duration:${rnd(5, 11)}s;animation-delay:-${rnd(0, 11)}s`));
+        for (let i = 0; i < (small ? 12 : 24); i++)
+          pane.appendChild(el("trickle", `left:${rnd(1, 98)}%;--h:${rnd(18, 70)}px;animation-duration:${rnd(7, 18)}s;animation-delay:-${rnd(0, 18)}s`));
+        stage.appendChild(pane);
+      }
+      const st = el("cupsteam");
+      for (let i = 0; i < 5; i++) st.appendChild(el("wisp", `left:${18 + i * 13}%;--dx:${rnd(-22, 26)}%;--sk:${rnd(-16, 16)}deg;animation-duration:${rnd(5, 8)}s;animation-delay:-${i * 1.4}s`));
+      stage.appendChild(st);
+    }
+
+    if (genre === "forest") {
+      stage.appendChild(el("forestlight"));
+      fog(small ? 2 : 3, .28);
+      for (let i = 0; i < (small ? 20 : 44); i++)
+        s.appendChild(el("firefly", `left:${rnd(0, 100)}%;top:${rnd(20, 98)}%;--dx:${rnd(-90, 90)}px;--dy:${rnd(-110, 30)}px;animation-duration:${rnd(7, 16)}s,${rnd(2.2, 5)}s;animation-delay:-${rnd(0, 16)}s,-${rnd(0, 5)}s;--sz:${rnd(2.5, 6)}px`));
+      motes(small ? 8 : 18, "gold");
+    }
+
+    if (genre === "beach") {
+      const wave = (cls) => { const d = el("surf " + cls); d.style.backgroundImage = `url("${stage.querySelector(".photo").style.backgroundImage.slice(5, -2)}")`; stage.appendChild(d); };
+      wave("far"); wave("near");
+      const sea = el("beachsea");
+      for (let i = 0; i < (small ? 26 : 60); i++)
+        sea.appendChild(el("glint", `left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;width:${rnd(5, 20)}px;animation-duration:${rnd(1.6, 4)}s;animation-delay:-${rnd(0, 4)}s`));
+      stage.append(sea, el("beachsun"));
+    }
+
+    if (genre === "autumn") {
+      s.appendChild(el("autumnsun"));
+      for (let i = 0; i < (small ? 9 : 20); i++) {
+        const z = rnd(0, 1); // vzdialenejšie listy sú menšie a pomalšie
+        s.appendChild(el("leaf", `left:${rnd(-6, 100)}%;--i:${i % 4};--sz:${Math.round(16 + z * (small ? 22 : 34))}px;--dx:${rnd(-160, 160)}px;opacity:${.72 + z * .28};animation-duration:${rnd(19, 26) - z * 9}s;animation-delay:-${rnd(0, 26)}s`, `<i style="animation-duration:${rnd(3.4, 6.5)}s;animation-delay:-${rnd(0, 6)}s;--rz:${rnd(0, 360)}deg"></i>`));
+      }
+      s.appendChild(el("blanket"));
+    }
+
     if (genre === "neutral") {
       s.appendChild(el("sunbeam"));
       for (let i = 0; i < (small ? 12 : 26); i++)
@@ -218,7 +280,11 @@
       for (let i = 0; i < 90; i++) c.appendChild(el("warp", `--a:${rnd(0, 360)}deg;--l:${rnd(60, 220)}px;animation-delay:${rnd(0, .9)}s`));
     } else if (genre === "historical" || genre === "academia") {
       for (let i = 0; i < 34; i++) c.appendChild(el("page", `left:${rnd(0, 100)}%;--dx:${rnd(-160, 160)}px;--sz:${rnd(26, 52)}px;animation-duration:${rnd(2.6, 4)}s;animation-delay:${rnd(0, .9)}s`));
-    } else if (genre === "mythology") {
+    } else if (genre === "autumn") {
+      for (let i = 0; i < 60; i++) c.appendChild(el("leaf shower", `left:${rnd(-4, 100)}%;--i:${i % 4};--sz:${rnd(26, 60)}px;--dx:${rnd(-180, 180)}px;animation-duration:${rnd(2.5, 4)}s;animation-delay:${rnd(0, .9)}s`, `<i style="animation-duration:${rnd(1.2, 2.4)}s;--rz:${rnd(0, 360)}deg"></i>`));
+    } else if (genre === "chalet") {
+      for (let i = 0; i < 110; i++) c.appendChild(el("snow shower", `left:${rnd(0, 100)}%;--sz:${rnd(4, 13)}px;--dx:${rnd(-90, 90)}px;animation-duration:${rnd(2.4, 4)}s;animation-delay:${rnd(0, 1)}s`));
+    } else if (genre === "mythology" || genre === "forest") {
       c.appendChild(el("glowflash gold"));
       for (let i = 0; i < 80; i++) c.appendChild(el("spark", `left:${rnd(20, 80)}%;top:${rnd(40, 70)}%;--dx:${rnd(-W * .5, W * .5)}px;--dy:${rnd(-460, 80)}px;animation-delay:${rnd(0, .6)}s;--sz:${rnd(3, 7)}px`));
     } else if (genre === "adventure") {
@@ -229,7 +295,7 @@
       c.appendChild(el("glowflash white"));
       c.appendChild(el("apparition big"));
     } else {
-      const cols = genre === "youngadult" ? ["#ff9ec4", "#ffd48a", "#a9b8ff", "#9be3d2", "#fff3dc"] : ["#e8483b", "#263b5e", "#f2a516", "#3fa37a", "#6c8ee0"];
+      const cols = genre === "youngadult" ? ["#ff9ec4", "#ffd48a", "#a9b8ff", "#9be3d2", "#fff3dc"] : genre === "cafe" ? ["#f3ddb8", "#c98a4b", "#8a5530", "#fff4e0", "#d9a867"] : genre === "beach" ? ["#fff", "#7cc7d2", "#f6d9a4", "#ff9b7d", "#2f8f9d"] : ["#e8483b", "#263b5e", "#f2a516", "#3fa37a", "#6c8ee0"];
       for (let i = 0; i < 60; i++)
         c.appendChild(el("confetti", `left:${rnd(0, 100)}%;background:${cols[i % 5]};--dx:${rnd(-120, 120)}px;animation-delay:${rnd(0, .8)}s;border-radius:${i % 2 ? "50%" : "2px"}`));
     }

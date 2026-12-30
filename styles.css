@@ -81,7 +81,7 @@ html[data-genre=darkromance] dialog.sheet{background:#160b0f}
 html[data-genre=darkromance] .toast button{color:#c8163f}
 
 /* ===== Šesť ďalších žánrov (všetky tmavé) ===== */
-html[data-genre=scifi],html[data-genre=historical],html[data-genre=academia],html[data-genre=mythology],html[data-genre=youngadult],html[data-genre=adventure]{color-scheme:dark}
+html[data-genre=scifi],html[data-genre=historical],html[data-genre=academia],html[data-genre=mythology],html[data-genre=youngadult],html[data-genre=adventure],html[data-genre=chalet],html[data-genre=cafe],html[data-genre=forest],html[data-genre=autumn]{color-scheme:dark}
 /* Sci-fi – oceľ, svetlo Zeme, jantárové kontrolky */
 html[data-genre=scifi]{
   --font-head:"Exo 2",system-ui,sans-serif;
@@ -130,13 +130,53 @@ html[data-genre=adventure]{
   --accent:#f0a63c; --accent-ink:#241202; --brand:#f3d08a; --line:rgba(230,185,120,.23);
   --star:#f0b04a; --radius:8px; --shadow:0 14px 40px rgba(0,0,0,.55); --sheet:#20160f;
 }
+/* Zimná chata – borovica, oheň, sneh */
+html[data-genre=chalet]{
+  --font-head:"Fraunces",Georgia,serif;
+  --bg:#1a0f09; --bg-grad:radial-gradient(900px 600px at 60% 60%,#7a3510 0%,transparent 60%),linear-gradient(180deg,#1d110a,#150c08);
+  --surface:rgba(40,23,14,.85); --surface-2:rgba(88,50,28,.7); --ink:#fff1e2; --muted:#dfbfa2;
+  --accent:#ffa552; --accent-ink:#2a1002; --brand:#ffd3a0; --line:rgba(255,190,130,.24);
+  --star:#ffb85c; --radius:14px; --shadow:0 14px 40px rgba(14,5,0,.55); --sheet:#27160d;
+}
+/* Kaviareň v daždi – praženka, krém, sivé okno */
+html[data-genre=cafe]{
+  --font-head:"Playfair Display",Georgia,serif;
+  --bg:#15110e; --bg-grad:radial-gradient(900px 600px at 80% 10%,#5a3a22 0%,transparent 60%),linear-gradient(180deg,#17130f,#120f0d);
+  --surface:rgba(33,26,21,.86); --surface-2:rgba(76,58,45,.72); --ink:#f8efe3; --muted:#cfbba5;
+  --accent:#e6b07a; --accent-ink:#261405; --brand:#f3d9b6; --line:rgba(230,195,155,.22);
+  --star:#e9b35e; --radius:12px; --shadow:0 14px 40px rgba(0,0,0,.55); --sheet:#211a15;
+}
+/* Čarovný les – mach, svetlušky */
+html[data-genre=forest]{
+  --font-head:"Cormorant Garamond",Georgia,serif;
+  --bg:#0a100a; --bg-grad:radial-gradient(900px 600px at 50% 100%,#27421a 0%,transparent 60%),linear-gradient(180deg,#0a100a,#0d150c);
+  --surface:rgba(17,27,16,.85); --surface-2:rgba(43,64,36,.72); --ink:#f0f5e2; --muted:#b6c4a0;
+  --accent:#d9e66a; --accent-ink:#181d03; --brand:#e6efb0; --line:rgba(190,215,150,.2);
+  --star:#f0d264; --radius:16px; --shadow:0 14px 40px rgba(0,0,0,.55); --sheet:#121c11;
+}
+/* Letná pláž – jediné svetlé prostredie: piesok, more, biele drevo */
+html[data-genre=beach]{
+  --font-head:"Fraunces",Georgia,serif;
+  --bg:#eaf3f4; --bg-grad:linear-gradient(180deg,#d7ecf2,#fbf3e4);
+  --surface:rgba(255,255,255,.9); --surface-2:#e3f0f1; --ink:#123640; --muted:#33545d;
+  --accent:#0f6e80; --accent-ink:#fff; --brand:#0d5a69; --line:#c5dde0;
+  --star:#d98a1f; --radius:16px; --shadow:0 2px 6px rgba(15,80,95,.1),0 14px 34px rgba(15,80,95,.16); --sheet:#f8fcfc;
+}
+/* Jesenná záhrada – lístie, med, vlna */
+html[data-genre=autumn]{
+  --font-head:"Alegreya",Georgia,serif;
+  --bg:#1c0f0b; --bg-grad:radial-gradient(900px 600px at 30% 100%,#7a2a16 0%,transparent 60%),linear-gradient(180deg,#22130c,#1a0e0a);
+  --surface:rgba(42,22,15,.86); --surface-2:rgba(94,48,30,.72); --ink:#fff0de; --muted:#e0bd9c;
+  --accent:#ffac45; --accent-ink:#2a1202; --brand:#ffd79a; --line:rgba(255,190,125,.24);
+  --star:#ffbe55; --radius:14px; --shadow:0 14px 40px rgba(20,6,0,.55); --sheet:#29160f;
+}
 html[data-genre=scifi] .brand span{letter-spacing:.06em}
-html[data-genre=historical] h1,html[data-genre=historical] h2{font-weight:600}
-html[data-genre=historical] .brand span{font-family:"Almendra",Georgia,serif;font-size:26px}
+html[data-genre=historical] h1,html[data-genre=historical] h2,html[data-genre=forest] h1,html[data-genre=forest] h2{font-weight:600}
+html[data-genre=historical] .brand span,html[data-genre=forest] .brand span{font-family:"Almendra",Georgia,serif;font-size:26px}
 html[data-genre=youngadult] .brand span{font-family:"Caveat",cursive;font-size:32px;line-height:1}
-html[data-genre=scifi] dialog.sheet,html[data-genre=historical] dialog.sheet,html[data-genre=academia] dialog.sheet,html[data-genre=mythology] dialog.sheet,html[data-genre=youngadult] dialog.sheet,html[data-genre=adventure] dialog.sheet{background:var(--sheet);--surface-solid:var(--sheet)}
-html[data-genre=scifi] .toast button,html[data-genre=historical] .toast button,html[data-genre=academia] .toast button,html[data-genre=mythology] .toast button,html[data-genre=youngadult] .toast button,html[data-genre=adventure] .toast button{color:#9a3412}
-html[data-genre=scifi] .shop-img,html[data-genre=historical] .shop-img,html[data-genre=academia] .shop-img,html[data-genre=mythology] .shop-img,html[data-genre=youngadult] .shop-img,html[data-genre=adventure] .shop-img{background:radial-gradient(ellipse at 50% 95%,rgba(0,0,0,.4),transparent 55%),linear-gradient(180deg,color-mix(in srgb,var(--surface-2) 100%,#fff 8%),var(--sheet))}
+html[data-genre=scifi] dialog.sheet,html[data-genre=historical] dialog.sheet,html[data-genre=academia] dialog.sheet,html[data-genre=mythology] dialog.sheet,html[data-genre=youngadult] dialog.sheet,html[data-genre=adventure] dialog.sheet,html[data-genre=chalet] dialog.sheet,html[data-genre=cafe] dialog.sheet,html[data-genre=forest] dialog.sheet,html[data-genre=autumn] dialog.sheet,html[data-genre=beach] dialog.sheet{background:var(--sheet);--surface-solid:var(--sheet)}
+html[data-genre=scifi] .toast button,html[data-genre=historical] .toast button,html[data-genre=academia] .toast button,html[data-genre=mythology] .toast button,html[data-genre=youngadult] .toast button,html[data-genre=adventure] .toast button,html[data-genre=chalet] .toast button,html[data-genre=cafe] .toast button,html[data-genre=forest] .toast button,html[data-genre=autumn] .toast button{color:#9a3412}
+html[data-genre=scifi] .shop-img,html[data-genre=historical] .shop-img,html[data-genre=academia] .shop-img,html[data-genre=mythology] .shop-img,html[data-genre=youngadult] .shop-img,html[data-genre=adventure] .shop-img,html[data-genre=chalet] .shop-img,html[data-genre=cafe] .shop-img,html[data-genre=forest] .shop-img,html[data-genre=autumn] .shop-img{background:radial-gradient(ellipse at 50% 95%,rgba(0,0,0,.4),transparent 55%),linear-gradient(180deg,color-mix(in srgb,var(--surface-2) 100%,#fff 8%),var(--sheet))}
 
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
@@ -360,6 +400,7 @@ html[data-genre=detective] dialog.sheet{background:#161513}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(130px,100%),1fr));gap:12px}
 body.bare .tabs,body.bare #settingsBtn{display:none}
 @media (max-width:600px){.auth .card{padding:20px}}
+.themes-h{margin:16px 0 10px;font-size:15px;color:var(--muted)}.themes-h:first-child{margin-top:0}
 .theme-card{all:unset;cursor:pointer;border-radius:16px;overflow:hidden;border:2px solid var(--line);background:var(--surface);display:grid}
 .theme-card[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
 .theme-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -587,9 +628,68 @@ html[data-genre=scifi] #scene .stage .photo:not(.sky).ready{opacity:1}
 .caustics{position:absolute;left:30%;top:0;width:60%;height:22%;mix-blend-mode:screen;filter:blur(7px);opacity:.5;background:repeating-radial-gradient(ellipse 90px 16px at 40% 130%,transparent 0 9px,rgba(255,226,170,.28) 11px,transparent 15px);animation:caustic 9s ease-in-out infinite alternate}
 @keyframes caustic{to{transform:translateX(5%) scaleY(1.3)}}
 
+/* ===== Prostredia ===== */
+html[data-genre=chalet] #scene .shade{background:linear-gradient(180deg,rgba(24,11,4,.55),rgba(24,11,4,.08) 50%,rgba(24,11,4,.5))}
+html[data-genre=cafe] #scene .shade{background:linear-gradient(180deg,rgba(18,13,10,.52),rgba(18,13,10,.04) 50%,rgba(18,13,10,.4))}
+html[data-genre=forest] #scene .shade{background:linear-gradient(180deg,rgba(5,11,5,.5),rgba(5,11,5,.05) 45%,rgba(5,11,5,.45))}
+html[data-genre=beach] #scene .shade{background:linear-gradient(180deg,rgba(240,249,251,.74),rgba(240,249,251,.5) 26%,rgba(240,249,251,.2) 55%,rgba(253,246,232,.42))}
+html[data-genre=autumn] #scene .shade{background:linear-gradient(180deg,rgba(30,12,5,.6),rgba(30,12,5,.16) 50%,rgba(30,12,5,.5))}
+html[data-genre=chalet] #scene .photo{filter:brightness(.74) contrast(1.1) saturate(1.08)}
+html[data-genre=cafe] #scene .photo{filter:brightness(.84) contrast(1.12) sepia(.12) saturate(1.2)}
+html[data-genre=forest] #scene .photo{filter:brightness(1.12) saturate(1.02)}
+html[data-genre=autumn] #scene .photo{filter:brightness(.84) saturate(1.02)}
+
+/* zimná chata: sneží len za sklom, oheň v krbe žije */
+.snowwin{position:absolute;left:90.4%;top:0;width:9.6%;height:82%;overflow:hidden;clip-path:polygon(2% 5%,100% 0,100% 100%,18% 98%,18% 84%,0 84%);background:linear-gradient(180deg,rgba(58,82,112,.62),rgba(88,108,130,.5))}
+.snow{position:absolute;top:-14px;width:var(--sz);height:var(--sz);border-radius:50%;background:radial-gradient(circle,#fff 30%,rgba(255,255,255,.4) 65%,transparent);animation:snow linear infinite}
+@keyframes snow{0%{transform:translate(0,0)}50%{transform:translate(var(--dx),50vh)}100%{transform:translate(calc(var(--dx)*-.4),106vh)}}
+.firelight{position:absolute;left:59.5%;top:60%;width:62%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,150,60,.5),rgba(255,110,30,.2) 40%,transparent);animation:fireFlick 2.7s ease-in-out infinite}
+.firecore{position:absolute;left:59.5%;top:57.5%;width:10%;height:14%;translate:-50% -50%;mix-blend-mode:screen;border-radius:50% 50% 42% 42%;background:radial-gradient(closest-side at 50% 62%,rgba(255,226,150,.85),rgba(255,150,40,.45) 45%,transparent);filter:blur(5px);transform-origin:50% 90%;animation:fireDance 1.3s ease-in-out infinite}
+@keyframes fireFlick{0%,100%{opacity:.62}13%{opacity:.95}27%{opacity:.7}41%{opacity:1}58%{opacity:.66}74%{opacity:.9}88%{opacity:.74}}
+@keyframes fireDance{0%,100%{transform:scale(1,1);opacity:.55}20%{transform:scale(.88,1.16) skewX(3deg);opacity:.9}45%{transform:scale(1.08,.9) skewX(-4deg);opacity:.6}70%{transform:scale(.94,1.2) skewX(2deg);opacity:1}}
+.ember{position:absolute;width:2.5px;height:2.5px;border-radius:50%;background:#ffd08a;box-shadow:0 0 5px 1px rgba(255,130,40,.8);animation:ember ease-out infinite}
+@keyframes ember{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-9vh)}}
+
+/* kaviareň: teplé svetlo, stekajúce kvapky len na skle, para nad šálkou */
+#scene .stage.pan{animation:roomPan 46s ease-in-out infinite alternate}
+@keyframes roomPan{0%,22%{transform:none}78%,100%{transform:translateX(var(--pan))}}
+/* drobný text ležiaci priamo na fotke */
+html:is([data-genre=chalet],[data-genre=cafe],[data-genre=forest],[data-genre=beach],[data-genre=autumn]) :is(.dnd-hint,.credits-note,h1+p){color:color-mix(in srgb,var(--ink) 82%,var(--muted));text-shadow:0 0 3px var(--bg),0 0 9px var(--bg),0 0 14px var(--bg)}
+.cafewarm{position:absolute;inset:0;mix-blend-mode:soft-light;background:radial-gradient(ellipse at 70% 100%,rgba(255,170,80,.75),rgba(200,110,50,.42) 55%,rgba(120,70,40,.3))}
+.pane{position:absolute;overflow:hidden}
+.pane.up{left:8.8%;top:0;width:72.4%;height:20%;clip-path:polygon(0 0,100% 0,100% 99%,0 63%)}
+.pane.low{left:8.3%;top:28.6%;width:73.8%;height:54.4%;clip-path:polygon(0 0,100% 12%,100% 99%,90% 98%,89.6% 92%,83% 88%,72% 90%,68% 99%,42.5% 97.5%,42.5% 62.5%,27% 62.5%,27% 66%,21% 68%,21% 97%,0 97%)}
+.cafelight{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;mix-blend-mode:screen;background:radial-gradient(circle,rgba(255,190,110,.55) 0 52%,rgba(255,170,90,.34) 64%,transparent 72%);filter:blur(3px);animation:candle ease-in-out infinite alternate}
+.cupsteam{position:absolute;left:28%;top:36%;width:12%;height:28%}
+.wisp{position:absolute;bottom:0;width:30%;height:78%;border-radius:50%;background:radial-gradient(ellipse at 50% 75%,rgba(255,250,242,.6),rgba(255,250,242,.16) 45%,transparent 68%);filter:blur(7px);opacity:0;animation:wisp ease-in-out infinite}
+@keyframes wisp{0%{opacity:0;transform:translate(0,14%) scale(.55,.6)}30%{opacity:.8}65%{opacity:.42}100%{opacity:0;transform:translate(var(--dx),-52%) scale(1.7,1.15) skewX(var(--sk))}}
+
+/* čarovný les */
+.forestlight{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(ellipse 60% 22% at 48% 60%,rgba(190,220,110,.3),transparent),radial-gradient(ellipse 34% 14% at 62% 78%,rgba(255,226,130,.16),transparent);animation:sunPulse 12s ease-in-out infinite alternate}
+html[data-genre=forest] .firefly{background:#fdffd0;box-shadow:0 0 6px 2px rgba(232,255,120,.9),0 0 20px 7px rgba(190,240,80,.38)}
+
+/* letná pláž: vlna je kópia fotky, ktorá sa vysúva na piesok */
+.surf{position:absolute;inset:0;background-size:100% 100%;will-change:transform}
+.surf.near{-webkit-mask:linear-gradient(180deg,transparent 41%,#000 48%,#000 66.5%,transparent 73%);mask:linear-gradient(180deg,transparent 41%,#000 48%,#000 66.5%,transparent 73%);transform-origin:50% 45%;animation:surge 7.5s ease-in-out infinite alternate}
+.surf.far{-webkit-mask:linear-gradient(180deg,transparent 25%,#000 29%,#000 42%,transparent 49%);mask:linear-gradient(180deg,transparent 25%,#000 29%,#000 42%,transparent 49%);transform-origin:50% 26%;animation:swell 6s ease-in-out infinite alternate}
+@keyframes surge{from{transform:translate(0,0)}to{transform:translate(-.4%,2%) scaleY(1.015)}}
+@keyframes swell{from{transform:translateY(-.25%)}to{transform:translate(.5%,.75%)}}
+.beachsea{position:absolute;left:0;top:22.2%;width:100%;height:8%}
+html[data-genre=beach] .glint{background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.7)}
+.beachsun{position:absolute;right:-12%;top:2%;width:62%;aspect-ratio:1;border-radius:50%;mix-blend-mode:soft-light;background:radial-gradient(closest-side,rgba(255,244,205,.95),rgba(255,226,160,.35) 50%,transparent);animation:sunPulse 10s ease-in-out infinite alternate}
+
+/* jesenná záhrada: lístie a zložená deka v rohu */
+.leaf{position:absolute;top:-70px;width:var(--sz);height:var(--sz);perspective:300px;animation:leafFall linear infinite}
+.leaf i{display:block;width:100%;height:100%;background:url(img/scena/listie.webp) calc(var(--i)*33.333%) 0/400% 100% no-repeat;filter:drop-shadow(0 3px 3px rgba(20,5,0,.4));animation:leafSpin ease-in-out infinite alternate}
+@keyframes leafFall{0%{transform:translate(0,0)}25%{transform:translate(var(--dx),28vh)}50%{transform:translate(calc(var(--dx)*.1),56vh)}75%{transform:translate(calc(var(--dx)*.9),86vh)}100%{transform:translate(calc(var(--dx)*.2),116vh)}}
+@keyframes leafSpin{from{transform:rotate(var(--rz)) rotateX(-50deg) rotateY(-38deg)}to{transform:rotate(calc(var(--rz) + 110deg)) rotateX(48deg) rotateY(52deg)}}
+.leaf.shower,.snow.shower{animation-iteration-count:1;animation-fill-mode:forwards}
+.autumnsun{position:absolute;inset:-8%;mix-blend-mode:screen;background:radial-gradient(ellipse 55% 45% at 78% 4%,rgba(255,196,110,.34),transparent);animation:sunPulse 11s ease-in-out infinite alternate}
+.blanket{position:absolute;right:max(8px,calc(50vw - 900px));bottom:6px;width:clamp(150px,17vw,300px);aspect-ratio:1.533;background:url(img/scena/deka.webp) center bottom/100% auto no-repeat;filter:drop-shadow(0 12px 14px rgba(20,5,0,.6)) brightness(.92)}
+
 /* na užších obrazovkách nesmú prekážať textu */
 @media (max-width:1480px){.lantern{left:4px;width:54px}}
-@media (max-width:700px){.fairy{top:62px;height:36px;background-size:257px 36px}.lantern{left:auto;right:10px;top:52px;width:36px}.candles{right:0;bottom:66px;width:96px}}
+@media (max-width:700px){.fairy{top:62px;height:36px;background-size:257px 36px}.lantern{left:auto;right:10px;top:52px;width:36px}.candles{right:0;bottom:66px;width:96px}.blanket{right:4px;bottom:72px;width:104px}}
 
 /* oslavy */
 .warp{position:absolute;left:50%;top:50%;width:var(--l);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#dff0ff);transform-origin:0 50%;opacity:0;animation:warp 1.3s ease-in forwards}
@@ -602,11 +702,11 @@ html[data-genre=scifi] #scene .stage .photo:not(.sky).ready{opacity:1}
 /* Reduced motion: keep the still photo, drop moving particles */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-  #scene .dragon,#scene .firefly,#scene .rain,#scene .petal,#scene .bokeh,#scene .mote,#scene .apparition,#scene .lightning,#scene .spot,#scene .trickle,#scene .glint,#scene .citylight,#scene .shooting{display:none}
+  #scene .dragon,#scene .firefly,#scene .rain,#scene .petal,#scene .bokeh,#scene .mote,#scene .apparition,#scene .lightning,#scene .spot,#scene .trickle,#scene .glint,#scene .citylight,#scene .shooting,#scene .snow,#scene .ember,#scene .wisp,#scene .leaf{display:none}
   #scene .photo{transform:none}
 }
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-html.calm #scene .dragon,html.calm #scene .firefly,html.calm #scene .rain,html.calm #scene .petal,html.calm #scene .bokeh,html.calm #scene .mote,html.calm #scene .apparition,html.calm #scene .lightning,html.calm #scene .spot,html.calm #scene .trickle,html.calm #scene .glint,html.calm #scene .citylight,html.calm #scene .shooting,html.calm #celebrate{display:none}
+html.calm #scene .dragon,html.calm #scene .firefly,html.calm #scene .rain,html.calm #scene .petal,html.calm #scene .bokeh,html.calm #scene .mote,html.calm #scene .apparition,html.calm #scene .lightning,html.calm #scene .spot,html.calm #scene .trickle,html.calm #scene .glint,html.calm #scene .citylight,html.calm #scene .shooting,html.calm #scene .snow,html.calm #scene .ember,html.calm #scene .wisp,html.calm #scene .leaf,html.calm #celebrate{display:none}
 html.calm #scene .photo{transform:none}
 html[data-genre=fantasy] #scene .photo{background-position:center 22%}
 
@@ -665,6 +765,11 @@ html[data-genre=historical] .case{--tex:url(img/drevo-zamocke.jpg);--dim:rgba(16
 html[data-genre=academia] .case{--tex:url(img/drevo-zelena.jpg);--dim:rgba(2,10,7,.5);--dim2:rgba(2,10,7,.7)}
 html[data-genre=mythology] .case{--tex:url(img/drevo-mramor.jpg);--dim:rgba(110,72,56,.24);--dim2:rgba(90,54,42,.42)}
 html[data-genre=youngadult] .case{--tex:url(img/drevo-breza.jpg);--dim:rgba(74,48,40,.3);--dim2:rgba(60,36,34,.5)}
+html[data-genre=chalet] .case{--tex:url(img/drevo-zrub.jpg);--dim:rgba(20,8,2,.46);--dim2:rgba(20,8,2,.7)}
+html[data-genre=cafe] .case{--tex:url(img/drevo-kaviaren.jpg);--dim:rgba(14,7,3,.42);--dim2:rgba(14,7,3,.66)}
+html[data-genre=forest] .case{--tex:url(img/drevo-machove.jpg);--dim:rgba(4,9,2,.5);--dim2:rgba(4,9,2,.72)}
+html[data-genre=beach] .case{--tex:url(img/drevo-naplavene.jpg);--dim:rgba(70,84,88,.1);--dim2:rgba(52,66,72,.28)}
+html[data-genre=autumn] .case{--tex:url(img/drevo-medove.jpg);--dim:rgba(44,18,4,.44);--dim2:rgba(44,18,4,.68)}
 html[data-genre=adventure] .case{--tex:url(img/drevo-lodne.jpg);--dim:rgba(12,6,2,.45);--dim2:rgba(12,6,2,.68)}
 
 .case-sec{position:relative}
@@ -822,8 +927,13 @@ html .case.case[data-wood=zamocke]{--tex:url(img/drevo-zamocke.jpg);--dim:rgba(1
 html .case.case[data-wood=zelena]{--tex:url(img/drevo-zelena.jpg);--dim:rgba(2,10,7,.5);--dim2:rgba(2,10,7,.7)}
 html .case.case[data-wood=mramor]{--tex:url(img/drevo-mramor.jpg);--dim:rgba(110,72,56,.24);--dim2:rgba(90,54,42,.42)}
 html .case.case[data-wood=breza]{--tex:url(img/drevo-breza.jpg);--dim:rgba(74,48,40,.3);--dim2:rgba(60,36,34,.5)}
+html .case.case[data-wood=zrub]{--tex:url(img/drevo-zrub.jpg);--dim:rgba(20,8,2,.46);--dim2:rgba(20,8,2,.7)}
+html .case.case[data-wood=kaviaren]{--tex:url(img/drevo-kaviaren.jpg);--dim:rgba(14,7,3,.42);--dim2:rgba(14,7,3,.66)}
+html .case.case[data-wood=machove]{--tex:url(img/drevo-machove.jpg);--dim:rgba(4,9,2,.5);--dim2:rgba(4,9,2,.72)}
+html .case.case[data-wood=naplavene]{--tex:url(img/drevo-naplavene.jpg);--dim:rgba(70,84,88,.1);--dim2:rgba(52,66,72,.28)}
+html .case.case[data-wood=medove]{--tex:url(img/drevo-medove.jpg);--dim:rgba(44,18,4,.44);--dim2:rgba(44,18,4,.68)}
 html .case.case[data-wood=lodne]{--tex:url(img/drevo-lodne.jpg);--dim:rgba(12,6,2,.45);--dim2:rgba(12,6,2,.68)}
-html .case[data-wood=mramor] .books:not(:has(.sb))::before,html .case[data-wood=breza] .books:not(:has(.sb))::before,html:is([data-genre=mythology],[data-genre=youngadult]) .case[data-wood=auto] .books:not(:has(.sb))::before{color:rgba(60,36,30,.72)}
+html .case[data-wood=mramor] .books:not(:has(.sb))::before,html .case[data-wood=breza] .books:not(:has(.sb))::before,html .case[data-wood=naplavene] .books:not(:has(.sb))::before,html:is([data-genre=mythology],[data-genre=youngadult],[data-genre=beach]) .case[data-wood=auto] .books:not(:has(.sb))::before{color:rgba(60,36,30,.72)}
 html .case[data-wood=biele] .books:not(:has(.sb))::before,html .case[data-wood=ruzova] .books:not(:has(.sb))::before{color:rgba(60,40,35,.6)}
 .case-edit{position:absolute;z-index:3;top:6px;right:6px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#3a2a0e;background:linear-gradient(180deg,#f6e3a6,#c9a24f);box-shadow:0 2px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6)}
 .case-edit:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -886,6 +996,7 @@ html.calm .deco-lights{animation:none}
 .sw[data-wood=dub]{--sw:url(img/drevo-dub.jpg)}.sw[data-wood=orech]{--sw:url(img/drevo-orech.jpg)}.sw[data-wood=stare]{--sw:url(img/drevo-stare.jpg)}
 .sw[data-wood=mahagon]{--sw:url(img/drevo-mahagon.jpg)}.sw[data-wood=spalene]{--sw:url(img/drevo-spalene.jpg)}.sw[data-wood=biele]{--sw:url(img/drevo-biele.jpg)}
 .sw[data-wood=kov]{--sw:url(img/drevo-kov.jpg)}.sw[data-wood=zamocke]{--sw:url(img/drevo-zamocke.jpg)}.sw[data-wood=zelena]{--sw:url(img/drevo-zelena.jpg)}.sw[data-wood=mramor]{--sw:url(img/drevo-mramor.jpg)}.sw[data-wood=breza]{--sw:url(img/drevo-breza.jpg)}.sw[data-wood=lodne]{--sw:url(img/drevo-lodne.jpg)}
+.sw[data-wood=zrub]{--sw:url(img/drevo-zrub.jpg)}.sw[data-wood=kaviaren]{--sw:url(img/drevo-kaviaren.jpg)}.sw[data-wood=machove]{--sw:url(img/drevo-machove.jpg)}.sw[data-wood=naplavene]{--sw:url(img/drevo-naplavene.jpg)}.sw[data-wood=medove]{--sw:url(img/drevo-medove.jpg)}
 .sw[data-wood=salvia]{--sw:url(img/drevo-salvia.jpg)}.sw[data-wood=modra]{--sw:url(img/drevo-modra.jpg)}.sw[data-wood=cierna]{--sw:url(img/drevo-cierna.jpg)}.sw[data-wood=ruzova]{--sw:url(img/drevo-ruzova.jpg)}
 
 /* ===== Obchod ===== */
