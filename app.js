@@ -44,16 +44,17 @@ const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- storage ---------- */
-const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner";
+const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner", DEMO_KEY = "zalozka:ukazka";
+let lsKey = LS_KEY; // ukážka bez účtu má vlastné miesto, aby sa nezmiešala s knihami účtu
 const defaults = () => ({ books: [], decor: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
 const LocalStore = {
   kind: "local",
   async load() {
-    try { const raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+    try { const raw = localStorage.getItem(lsKey); return raw ? JSON.parse(raw) : null; } catch { return null; }
   },
   async save(data) {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch { toast("Prehliadač nedovolil uložiť dáta."); }
+    try { localStorage.setItem(lsKey, JSON.stringify(data)); } catch { toast("Prehliadač nedovolil uložiť dáta."); }
   },
 };
 
@@ -116,6 +117,7 @@ async function pushCloud() {
   try { await CloudStore.save(state); } catch (e) { console.error(e); unsaved = true; toast("Nepodarilo sa uložiť online. Skúsim to znova, keď pôjde internet."); }
 }
 function save() {
+  if (!ready) return; // na prihlásení a počas načítavania nie je čo ukladať
   LocalStore.save(state); // always keep a local cache
   if (store === CloudStore) {
     unsaved = true;
@@ -428,7 +430,10 @@ const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endD
 const ROUTES = { domov: renderHome, kniznica: renderLibrary, priatelia: renderFriends, statistiky: renderStats, odznaky: renderBadges, citaty: renderQuotes, navrhy: () => renderAdmin(), navsteva: () => renderVisit() };
 let libShelf = "all", libFilter = "", libSort = "manual", statYear = new Date().getFullYear(), quoteFilter = "";
 function route() { const h = location.hash.slice(1).split("/")[0], r = h === "priatelky" ? "priatelia" : h; return ROUTES[r] ? r : "domov"; }
+// kým nie je načítaná knižnica prihláseného človeka, žiadna adresa s # (ani logo či Späť) nesmie otvoriť appku
+let ready = false;
 function render() {
+  if (!ready) { if ($("#main .welcome, #main #authForm")) renderAuth(); return; }
   document.body.classList.toggle("bare", !state.settings.onboarded);
   if (!state.settings.onboarded) return renderOnboarding();
   const r = route();
@@ -3344,7 +3349,7 @@ function openSettings() {
         <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
           <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
           <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
-          : `<p class="muted">Bez účtu. Knihy sú uložené iba v tomto prehliadači.</p>`}
+          : `<p class="muted">${demo ? "Toto je ukážka. Keď si vytvoríš účet, knihy, ktoré si tu pridáš, sa doň presunú. Ukážkové knihy zmiznú." : "Bez účtu. Knihy sú uložené iba v tomto prehliadači."}</p>${demo ? `<div class="row"><button type="button" class="btn" data-demoout="signup">Vytvoriť účet</button><button type="button" class="btn ghost" data-demoout="login">Prihlásiť sa</button></div>` : ""}`}
       </div>
       <div class="block card">
         <h3>Knihy z Goodreads</h3>
@@ -3986,7 +3991,7 @@ async function unblockUser(who) {
 /* odhlásenie a zmazanie účtu: knihy nenechať v prehliadači ďalšiemu človeku */
 function clearLocal() {
   clearTimeout(saveTimer);
-  [LS_KEY, OWNER_KEY, REC_KEY].forEach((k) => localStorage.removeItem(k));
+  [LS_KEY, OWNER_KEY, REC_KEY, DEMO_KEY].forEach((k) => localStorage.removeItem(k));
 }
 async function logout(btn) {
   btn.disabled = true;
@@ -4039,7 +4044,7 @@ function openDeleteAccount() {
       if (error) throw error;
       if (data !== "ok") { msg.textContent = data === "admin" ? "Účet správkyne sa odtiaľto zmazať nedá, appka by ostala bez správy." : "Účet sa nepodarilo zmazať. Skús to znova."; btn.disabled = false; return; }
     } catch (err) { console.error(err); msg.textContent = "Účet sa nepodarilo zmazať. Skontroluj internet a skús to znova."; btn.disabled = false; return; }
-    clearLocal(); store = LocalStore; state = defaults();
+    clearLocal(); ready = false; store = LocalStore; state = defaults();
     clearInterval(chatPoll);
     try { await sb.auth.signOut({ scope: "local" }); } catch { /* účet už neexistuje */ }
     d.close(); document.body.classList.add("bare"); document.body.classList.remove("cloud"); applyTheme();
@@ -4191,6 +4196,49 @@ async function restoreBackup(file, say) {
   return `Hotovo. Obnovené knižnice: ${n.ok}. Bez zmeny (už majú knihy alebo boli prázdne): ${n.skipped}. Zatiaľ bez účtu: ${n.no_account}${failed ? `. Nepodarilo sa: ${failed}` : ""}. Doplnené knihy v databáze: ${sh.catalog}, priateľstvá: ${sh.friendships}.`;
 }
 
+/* ---------- ukážka bez účtu ---------- */
+let demo = false;
+const DEMO_TAB = "zalozka:ukazka-bezi"; // po obnovení stránky ukážka v tej istej karte pokračuje
+const demoData = () => { try { const d = JSON.parse(localStorage.getItem(DEMO_KEY)); return d && Array.isArray(d.books) ? d : null; } catch { return null; } };
+// ukážkové knihy majú demo: true a do účtu sa nikdy neprenesú
+function demoState() {
+  const ago = (n) => addDays(today(), -n);
+  const b = (title, author, isbn, pages, shelf, x = {}) => ({ id: uid(), demo: true, key: "demo:" + isbn, src: "manual", title, authors: [author], cover: czCover(isbn), pages, year: "", isbn, categories: [],
+    shelf, startDate: "", endDate: "", currentPage: shelf === "read" ? pages : 0, rating: 0, review: "", quotes: [], log: [], addedAt: Date.now(), ...x });
+  const books = [
+    b("Hobit", "J. R. R. Tolkien", "9788055606361", 228, "reading", { startDate: ago(4), currentPage: 96, log: [[4, 0, 22], [3, 22, 41], [2, 41, 70], [1, 70, 96]].map(([n, from, p]) => ({ d: ago(n), p, s: from })) }),
+    b("1984", "George Orwell", "9788089465422", 397, "want"),
+    b("Frankenstein", "Mary Shelley", "8022203068", 154, "want"),
+    b("Pýcha a predsudok", "Jane Austen", "8080851638", 405, "read", { startDate: ago(40), endDate: ago(22), rating: 5, quotes: [{ id: uid(), text: "Všeobecne uznávaná pravda znie, že slobodný muž s pekným majetkom nevyhnutne potrebuje ženu.", page: 1 }] }),
+    b("Malý princ", "Antoine de Saint-Exupéry", "9788074514265", 96, "read", { startDate: ago(60), endDate: ago(58), rating: 5 }),
+    b("Alica v krajine zázrakov", "Lewis Carroll", "9788020616241", 77, "read", { startDate: ago(75), endDate: ago(71), rating: 4 }),
+  ];
+  const decor = [["svetielka", "reading"], ["aloe", "reading", 0], ["salka", "reading", 9], ["zarazka-mosadz", "want", 9], ["svietnik-mosadz", "read", 9]].map(([item, zone, pos]) => ({ id: uid(), item, zone, pos }));
+  const d = defaults();
+  return { ...d, books, decor, settings: { ...d.settings, onboarded: true } };
+}
+function startDemo() {
+  const kept = demoData();
+  demo = true; lsKey = DEMO_KEY; store = LocalStore;
+  state = kept ? { ...defaults(), ...kept, settings: { ...defaults().settings, ...kept.settings, onboarded: true } } : demoState();
+  try { sessionStorage.setItem(DEMO_TAB, "1"); } catch { /* bez úložiska ukážka po obnovení skončí */ }
+  const bar = document.createElement("div");
+  bar.className = "demo-bar"; bar.id = "demoBar"; bar.setAttribute("role", "note");
+  bar.innerHTML = `<span><b>Toto je ukážka.</b> <span class="demo-more">Pokojne všetko skúšaj, natrvalo</span><span class="demo-less">Natrvalo</span> sa uloží až s účtom.</span><button type="button" class="btn small" data-demoout="signup">Vytvoriť účet</button>`;
+  $("#main").before(bar);
+  new ResizeObserver(([e]) => document.documentElement.style.setProperty("--topbar-h", Math.round(e.target.offsetHeight) + "px")).observe($(".topbar"));
+  ready = true; save();
+  applyTheme(); render(); scrollTo(0, 0);
+  findCovers();
+}
+function endDemo() {
+  if (!demo) return;
+  demo = false; ready = false; lsKey = LS_KEY; state = defaults();
+  try { sessionStorage.removeItem(DEMO_TAB); } catch { /* nič */ }
+  $("#demoBar")?.remove();
+  $$("dialog[open]").forEach((d) => d.close());
+}
+
 /* ---------- auth screen ---------- */
 /* ukážka zariadenej poličky pre nových návštevníkov (len na pozretie) */
 const DEMO_SHELF = [
@@ -4239,6 +4287,7 @@ function renderAuth(mode = "welcome", note = "") {
             <button class="btn" data-auth="signup">Vytvoriť účet</button>
             <button class="btn ghost" data-auth="login">Prihlásiť sa</button>
           </div>
+          <button type="button" class="btn quiet demo-try" data-demo>${demoData() ? "Pokračovať v ukážke" : "Vyskúšať bez účtu"} →</button>
           ${looseNote ? `<p class="hint">${esc(looseNote)}</p>` : ""}
         </div>
         ${demoShelfHTML()}
@@ -4264,6 +4313,7 @@ function renderAuth(mode = "welcome", note = "") {
         <div class="row" style="justify-content:space-between;margin-top:8px">
           ${mode === "login" ? `<button class="btn quiet small" data-auth="signup">Nemám účet</button><button class="btn quiet small" data-auth="reset">Zabudnuté heslo</button>` : mode === "signup" ? `<button class="btn quiet small" data-auth="login">Už mám účet</button>` : `<button class="btn quiet small" data-auth="login">Späť na prihlásenie</button>`}
         </div>
+        <button type="button" class="btn quiet small auth-back" data-demo>Najprv si to vyskúšam bez účtu</button>
         <button class="btn quiet small auth-back" data-auth="welcome">← Čo je Moja polička</button>
       </div>
     </section>`;
@@ -4308,6 +4358,8 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button, a"); if (!t) return;
   const ds = t.dataset;
   if (ds.open) { e.preventDefault(); $("#addDlg").open && $("#addDlg").close(); openBook(ds.open); }
+  else if (ds.demo !== undefined) startDemo();
+  else if (ds.demoout) { endDemo(); applyTheme(); renderAuth(ds.demoout); scrollTo(0, 0); }
   else if (ds.recommend) openRecommend(ds.recommend);
   else if (ds.suggest) openSuggest(ds.suggest);
   else if (ds.spine) openSpine(ds.spine);
@@ -4359,6 +4411,7 @@ document.addEventListener("click", async (e) => {
 });
 $("#addBtn").onclick = () => openAdd();
 $("#settingsBtn").onclick = openSettings;
+$(".brand").addEventListener("click", () => { if (!ready) render(); }); // z prihlásenia späť na úvod, aj keď sa adresa nezmení
 $("#coinChip").onclick = (e) => { e.preventDefault(); openShop(); };
 // close dialogs by clicking the backdrop
 $$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
@@ -4403,14 +4456,17 @@ async function boot() {
     logVisit();
     if (!user) {
       applyTheme();
-      const loose = localStorage.getItem(OWNER_KEY) ? 0 : ((local && local.books) || []).length;
+      const loose = (localStorage.getItem(OWNER_KEY) ? 0 : ((local && local.books) || []).length) + ((demoData() || {}).books || []).filter((b) => b && !b.demo).length;
       if (loose) looseNote = `V tomto prehliadači ${plural(loose, "je", "sú", "je")} ${nKnih(loose)} bez účtu. Po prihlásení ${plural(loose, "sa presunie", "sa presunú", "sa presunie")} do tvojho účtu.`;
+      let running = false; try { running = !!sessionStorage.getItem(DEMO_TAB); } catch { /* nič */ }
+      if (running && !googleBack) { startDemo(); return; }
       renderAuth(gNote ? "login" : "welcome", gNote); return;
     }
     return startCloud(local);
   }
   // prihlasovanie je nastavené, ale nespustilo sa: nenechať nikoho potichu bez účtu
   if (CFG.supabaseUrl) throw new Error("Prihlasovanie sa nenačítalo");
+  ready = true;
   state = { ...defaults(), ...(local || {}), settings: { ...defaults().settings, ...((local || {}).settings || {}) } };
   applyTheme(); render();
   findCovers();
@@ -4449,10 +4505,13 @@ function askConsent() {
 let cloudStarted = false;
 async function startCloud(local) {
   if (cloudStarted) return; cloudStarted = true;
+  endDemo();
   store = CloudStore;
   // knihy v tomto prehliadači patria inému účtu: neprenášať ich do tohto
   const owner = localStorage.getItem(OWNER_KEY);
   if (owner && owner !== user.id) local = null;
+  const tried = demoData(); // z ukážky idú do účtu len knihy, ktoré človek pridal sám
+  const own = ((tried && tried.books) || []).filter((b) => b && b.title && !b.demo).map(({ caseId, ...b }) => b);
   $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
   try {
     let remote = await CloudStore.load();
@@ -4463,12 +4522,14 @@ async function startCloud(local) {
       }
       $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
       remote = local && local.books && local.books.length ? local : defaults();
+      if (tried && remote !== local) { const { genre, mode, calm } = tried.settings || {}; remote.settings = { ...remote.settings, genre: GENRES[genre] ? genre : "neutral", mode: mode || "auto", calm: !!calm }; }
       await CloudStore.save(remote);
       if (local && local.books && local.books.length) toast("Knihy z tohto prehliadača sú už v tvojom účte.");
     }
     state = { ...defaults(), ...remote, settings: { ...defaults().settings, ...(remote.settings || {}) } };
     // knihy zapísané v tomto prehliadači ešte bez účtu pridať k tým, ktoré v účte už sú
-    const extra = owner || remote === local ? [] : ((local && local.books) || []).filter((b) => b && b.title && !findSame(b));
+    const loose = owner || remote === local ? [] : ((local && local.books) || []).filter((b) => b && b.title);
+    const extra = [...loose, ...own.filter((b) => !loose.some((x) => x.title.toLowerCase() === b.title.toLowerCase()))].filter((b) => !findSame(b));
     if (extra.length) {
       const all = { ...state, books: [...extra, ...state.books] };
       await CloudStore.save(all);
@@ -4484,8 +4545,10 @@ async function startCloud(local) {
     $("#retryLoad").onclick = () => location.reload();
     return;
   }
+  localStorage.removeItem(DEMO_KEY);
   try { localStorage.setItem(OWNER_KEY, user.id); } catch { /* plné úložisko */ }
   document.body.classList.add("cloud");
+  ready = true;
   applyTheme(); render();
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });

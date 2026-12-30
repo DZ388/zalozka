@@ -460,6 +460,14 @@ html.calm .demo-coin{animation:none}
   .demo-shelf .sb.deco:last-child{display:none}
 }
 
+.demo-try{margin-top:10px;padding-left:4px;padding-right:4px;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+/* ukážka bez účtu: stále viditeľný pásik */
+.demo-bar{position:sticky;top:var(--topbar-h,64px);z-index:15;display:flex;align-items:center;justify-content:center;gap:10px 16px;padding:8px 16px;background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35}
+.demo-bar .btn{flex:none}
+.demo-less{display:none}
+body.bare .demo-bar{display:none}
+@media (max-width:600px){.demo-bar{justify-content:space-between;padding:7px 14px;font-size:13.5px}.demo-more{display:none}.demo-less{display:inline}}
+
 /* ===== Scene (animated backdrop) ===== */
 #scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #scene svg{position:absolute}
