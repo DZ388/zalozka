@@ -27,6 +27,11 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Import z Goodreads
+**Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v Záložke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v Záložke sú, sa preskočia, a celý import sa dá hneď vrátiť.
+- Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
+- Obálky Goodreads neposiela, appka ich dohľadá na pozadí. V Supabase netreba nič spúšťať.
+
 ## Fotenie obálok
 V detaile knihy ťukni na **Odfotiť obálku** (pri ručnom pridaní sú tlačidlá pre obálku aj chrbát). Fotoaparát sa otvorí priamo v appke, dá sa vybrať aj hotová fotka. Uloží sa len orezaná obálka bez pozadia: appka okraje skúsi nájsť sama a štyrmi bodmi ich doladíš.
 
