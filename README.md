@@ -1,4 +1,4 @@
-# Záložka – čitateľský denník
+# Moja polička – čitateľský denník
 
 Webová appka na zapisovanie kníh: vyhľadanie knihy aj s obálkou (Google Books, katalóg českých a slovenských knižníc knihovny.cz, obálky z obalkyknih.cz, Open Library),
 skenovanie ISBN fotoaparátom, poličky Čítam / Prečítané / Chcem si prečítať, dátum začatia a dočítania,
@@ -28,7 +28,7 @@ Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presun�
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
 ## Import z Goodreads
-**Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v Záložke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v Záložke sú, sa preskočia, a celý import sa dá hneď vrátiť.
+**Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v appke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v appke sú, sa preskočia, a celý import sa dá hneď vrátiť.
 - Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
 - Obálky Goodreads neposiela, appka ich dohľadá na pozadí. V Supabase netreba nič spúšťať.
 
@@ -48,7 +48,7 @@ V Knižnici ťukni na **Zdieľať poličku**, v Štatistikách na **Zdieľať ro
 V detaile knihy ťukni na **Odporučiť kamarátke**.
 - **Priamo v appke** (ty aj kamarátka ste prihlásené): vyber kamarátku alebo napíš jej e-mail, ktorým sa prihlasuje. Kniha sa jej ukáže na úvode v časti „Odporúčania pre teba“. Appka si kamarátku zapamätá, nabudúce ju len ťukneš.
   Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `odporucania.sql` **→ Run**.
-- **Odkazom** (kamarátka Záložku ešte nemá): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
+- **Odkazom** (kamarátka appku ešte nemá): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
 
 ## Priateľky
 V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kamarátka prihlasuje, a appka jej pošle žiadosť. Žiadosť uvidí na úvode a v časti Priateľky, kde ju prijme alebo odmietne.
@@ -80,7 +80,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 ## Spoločná databáza kníh (so schvaľovaním)
 - Keď niekto pridá knihu ručne (prepínač „Poslať knihu aj do spoločnej databázy“), nahrá vlastnú obálku alebo klikne v detaile knihy na **Opraviť údaje knihy**, uloží sa **návrh**. U neho sa zmena prejaví hneď, ostatným až po schválení.
 - Schvaľuje správkyňa: **Nastavenia → Spoločná databáza kníh** (alebo upozornenie na Domove). Pri návrhu môže údaje opraviť, vybrať obálku, schváliť alebo zamietnuť. V záložke **Schválené knihy** sa dá kniha upraviť alebo zmazať.
-- Schválené knihy sa vo vyhľadávaní ukazujú ako prvé (so štítkom **Záložka**) a nahradia tú istú knihu z Google alebo z knižníc.
+- Schválené knihy sa vo vyhľadávaní ukazujú ako prvé (so štítkom **Overená**) a nahradia tú istú knihu z Google alebo z knižníc.
 - Fotky z návrhov sú v súkromnom úložisku (vidí ich len autorka návrhu a správkyňa). Až po schválení sa obálka skopíruje do verejného úložiska. Max. 500 kB na fotku, appka ich zmenšuje. Jedna používateľka môže poslať max. 30 návrhov za deň.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `databaza.sql` **→ Run**. Potom ešte jeden riadok, ktorý ťa urobí správkyňou (svoj prihlasovací e-mail):
   `insert into public.admins (user_id) select id from auth.users where lower(email) = lower('tvoj@email.sk') on conflict do nothing;`
