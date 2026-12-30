@@ -1,9 +1,11 @@
-/* Záložka – obrázok na zdieľanie (1080 × 1920, Instagram stories).
+/* Moja polička – obrázok na zdieľanie (1080 × 1920, Instagram stories).
    Len kreslí: app.js pošle hotové údaje, ZShare.draw vráti plátno. Nič sa nikam neodosiela. */
 (function () {
   const W = 1080, H = 1920;
   const SAFE_TOP = 250, SAFE_BOTTOM = 1590; // mimo toho Instagram kreslí meno, odpoveď a tlačidlá
-  const LINK = "dz388.github.io/zalozka";
+  const NAME = "Moja polička";
+  // adresa, na ktorej appka práve beží, aby na obrázku nikdy nebola nefunkčná
+  const LINK = (location.host + location.pathname).replace(/^www\./, "").replace(/index\.html$/, "").replace(/\/$/, "") || "mojapolicka.sk";
 
   /* ---------- obrázky ---------- */
   // Google Books a obalkyknih.cz nedovolia obálku prekresliť do obrázka, preto ide cez verejný prevodník wsrv.nl
@@ -312,11 +314,11 @@
   function halo(x, t, on = true) { x.shadowColor = on ? alpha(t.bg, 0.95) : "transparent"; x.shadowBlur = on ? 26 : 0; }
   function brand(x, t, y) {
     x.save(); halo(x, t);
-    x.font = `700 40px ${HEAD}`; const a = x.measureText("Záložka").width, s = 46, l = (W - a - s - 14) / 2;
+    x.font = `700 40px ${HEAD}`; const a = x.measureText(NAME).width, s = 46, l = (W - a - s - 14) / 2;
     x.fillStyle = t.brand; rr(x, l + 5, y - s / 2, s * 0.72, s * 0.92, 5); x.fill();
     x.shadowColor = "transparent";
     x.fillStyle = t.accent; x.beginPath(); const q = l + 5 + s * 0.42, z = s * 0.22; x.moveTo(q, y - s / 2); x.lineTo(q, y + 2); x.lineTo(q + z / 2, y - 4); x.lineTo(q + z, y + 2); x.lineTo(q + z, y - s / 2); x.fill();
-    halo(x, t); x.fillStyle = t.ink; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("Záložka", l + s + 14, y - 2);
+    halo(x, t); x.fillStyle = t.ink; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(NAME, l + s + 14, y - 2);
     x.font = `600 27px ${BODY}`; x.textAlign = "center"; x.fillStyle = t.ink; x.fillText(LINK, W / 2, y + 48);
     x.restore();
   }
@@ -324,7 +326,7 @@
   async function prepare(d) {
     HEAD = d.theme.head; BODY = d.theme.body;
     const items = d.zones.flatMap((z) => z.items);
-    const text = [d.title, d.sub, "Záložka 0123456789 " + LINK, ...items.map((i) => i.title + " " + i.author), ...d.zones.map((z) => z.label), ...(d.facts || []).flat()].join(" ");
+    const text = [d.title, d.sub, NAME + " 0123456789 " + LINK, ...items.map((i) => i.title + " " + i.author), ...d.zones.map((z) => z.label), ...(d.facts || []).flat()].join(" ");
     const all = text + text.toLocaleUpperCase("sk");
     const jobs = document.fonts ? [`600 40px ${HEAD}`, `700 40px ${HEAD}`, `italic 600 40px ${HEAD}`, `600 40px ${BODY}`, `700 40px ${BODY}`].map((f) => Promise.race([document.fonts.load(f, all), new Promise((r) => setTimeout(r, 4000))]).catch(() => {})) : [];
     jobs.push(d.wood.src && loadImg(d.wood.src).then((i) => (d.wood.img = i)));
