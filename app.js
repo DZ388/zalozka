@@ -58,11 +58,40 @@ const LocalStore = {
 };
 
 const CFG = window.ZALOZKA_CONFIG || {};
+/* Prihlásenie cez Google: prehliadač ide na Google a vráti sa s podpísaným potvrdením (ID token)
+   priamo na adresu appky, to overí Supabase. Na obrazovke Google je preto naša doména.
+   Tlačidlo sa ukáže, až keď je vyplnený googleClientId a Google je zapnutý v Supabase. */
+const G_KEY = "zalozka:google";
+const googleBack = (() => {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!/^g-/.test(q.get("state") || "") || !(q.has("id_token") || q.has("error"))) return null;
+  history.replaceState(null, "", location.pathname + location.search);
+  let sent = null;
+  try { sent = JSON.parse(localStorage.getItem(G_KEY)); localStorage.removeItem(G_KEY); } catch { /* bez úložiska sa overiť nedá */ }
+  return { token: q.get("id_token"), error: q.get("error"), nonce: sent && sent.state === q.get("state") && Date.now() - sent.at < 36e5 ? sent.nonce : null };
+})();
 let sb = null;
 if (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) {
   try { sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey); } catch (e) { console.error(e); }
 }
 let user = null;
+
+const googleReady = !sb || !CFG.googleClientId || !isSecureContext ? Promise.resolve(false)
+  : fetch(`${CFG.supabaseUrl}/auth/v1/settings`, { headers: { apikey: CFG.supabaseAnonKey } }).then((r) => r.json()).then((d) => !!(d.external && d.external.google)).catch(() => false);
+// Google v okne vnútri Instagramu či Facebooku prihlásenie odmieta
+const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|BytedanceWebview|Pinterest|; wv\)/i.test(navigator.userAgent);
+async function googleLogin() {
+  const rnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const nonce = rnd(), state = "g-" + rnd();
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(G_KEY, JSON.stringify({ nonce, state, at: Date.now() }));
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: CFG.googleClientId, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ""),
+    response_type: "id_token", scope: "openid email profile", nonce: hash, state, prompt: "select_account", hl: "sk",
+  }));
+}
+const googleName = () => { const m = (user && user.user_metadata) || {}; return String(m.full_name || m.name || "").trim().split(/\s+/)[0]; }; // len predvyplnené, dá sa prepísať
+const providers = () => ((user && user.app_metadata) || {}).providers || [];
 
 const CloudStore = {
   kind: "cloud",
@@ -1995,7 +2024,7 @@ function renderOnboarding() {
         <h1>Vitaj v Mojej poličke</h1>
         <p class="muted">Tvoj čitateľský denník. Najprv si ho prispôsob, potom pridáš prvú knihu.</p>
         <form id="onb">
-          <label>Ako ťa mám oslovovať?<input name="name" autocomplete="given-name" placeholder="Tvoje meno" value="${esc(state.settings.name)}"></label>
+          <label>Ako ťa mám oslovovať?<input name="name" autocomplete="given-name" placeholder="Tvoje meno" value="${esc(state.settings.name || googleName())}"></label>
           <h2 style="margin-top:22px;font-size:20px">Ktorý vzhľad sa ti páči?</h2>
           <p class="muted" style="font-size:14px">Vyber si podľa žánru alebo prostredia. Kedykoľvek to zmeníš v nastaveniach.</p>
           ${themeCards(state.settings.genre)}
@@ -3303,7 +3332,7 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>${providers().includes("google") ? " (aj cez Google)" : ""}. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
         <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
           <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
           <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
@@ -3973,7 +4002,7 @@ async function removeMyFiles() {
   }
 }
 function openDeleteAccount() {
-  const d = $("#miniDlg"), email = user.email;
+  const d = $("#miniDlg"), email = user.email, byPw = providers().includes("email") || !providers().length;
   $("#setDlg").close();
   d.setAttribute("aria-label", "Zmazať účet");
   d.innerHTML = `<form method="dialog" class="sheet-head"><h2>Zmazať účet</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
@@ -3981,16 +4010,18 @@ function openDeleteAccount() {
       <p>Natrvalo sa zmaže <b>${nKnih(state.books.length)}</b>, poznámky, citáty, kredity, dekorácie, priateľky aj správy. Správy zmiznú aj tým, s ktorými si si písala. <b>Vrátiť sa to nedá.</b></p>
       <p class="hint">Ak si knihy chceš nechať, najprv si ich stiahni v Nastavenia → Záloha.</p>
       <input type="email" value="${esc(email)}" autocomplete="username" hidden>
-      <label>Potvrď heslom<input type="password" name="pw" autocomplete="current-password" required></label>
+      ${byPw ? `<label>Potvrď heslom<input type="password" name="pw" autocomplete="current-password" required></label>`
+        : `<label>Na potvrdenie napíš svoj e-mail (${esc(email)})<input type="text" name="confirm" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>`}
       <button class="btn danger" style="width:100%">Natrvalo zmazať účet</button><p class="hint warn" role="alert" id="delMsg"></p>
     </form>`;
   d.showModal();
   $("#delForm", d).onsubmit = async (e) => {
     e.preventDefault();
     const msg = $("#delMsg", d), btn = e.target.querySelector("button");
+    if (!byPw && String(new FormData(e.target).get("confirm")).trim().toLowerCase() !== email.toLowerCase()) { msg.textContent = "E-mail sa nezhoduje."; return; }
     btn.disabled = true; msg.textContent = "Chvíľku…";
     try {
-      const { error: bad } = await sb.auth.signInWithPassword({ email, password: String(new FormData(e.target).get("pw")) });
+      const { error: bad } = !byPw ? {} : await sb.auth.signInWithPassword({ email, password: String(new FormData(e.target).get("pw")) });
       if (bad) { msg.textContent = /Invalid login/i.test(bad.message) ? "Nesprávne heslo." : OFFLINE_MSG; btn.disabled = false; return; }
       clearTimeout(saveTimer);
       await removeMyFiles();
@@ -4170,6 +4201,9 @@ function demoShelfHTML() {
     </figure>`;
 }
 
+const agreeHTML = () => `<label class="agree"><input type="checkbox" name="agree" required><span>Mám aspoň 16 rokov a súhlasím s <a href="sukromie.html#pravidla" target="_blank" rel="noopener">pravidlami</a>. Čo sa deje s mojimi údajmi, je v <a href="sukromie.html" target="_blank" rel="noopener">zásadách ochrany údajov</a>.</span></label>`;
+const G_FAIL = "Prihlásenie cez Google sa nepodarilo. Skús to znova.";
+addEventListener("pageshow", (e) => { const b = $("#gBtn"); if (e.persisted && b) b.disabled = false; }); // späť z Google
 function renderAuth(mode = "welcome", note = "") {
   document.body.classList.add("bare");
   if (mode === "welcome") {
@@ -4202,10 +4236,11 @@ function renderAuth(mode = "welcome", note = "") {
       <div class="card">
         <h1>${mode === "login" ? "Vitaj späť" : mode === "signup" ? "Nový účet" : "Zabudnuté heslo"}</h1>
         <p class="muted">${mode === "reset" ? "Pošlem ti e-mail s odkazom na nové heslo." : "Tvoje knihy budú v bezpečí a uvidíš ich na každom zariadení."}</p>
+        <div id="gBox" hidden></div>
         <form id="authForm" class="grid2" style="grid-template-columns:minmax(0,1fr)">
           <label>E-mail<input type="email" name="email" autocomplete="email" required></label>
           ${mode !== "reset" ? `<label>Heslo<input type="password" name="pw" autocomplete="${mode === "login" ? "current-password" : "new-password"}" minlength="6" required></label>` : ""}
-          ${mode === "signup" ? `<label class="agree"><input type="checkbox" name="agree" required><span>Mám aspoň 16 rokov a súhlasím s <a href="sukromie.html#pravidla" target="_blank" rel="noopener">pravidlami</a>. Čo sa deje s mojimi údajmi, je v <a href="sukromie.html" target="_blank" rel="noopener">zásadách ochrany údajov</a>.</span></label>` : ""}
+          ${mode === "signup" ? agreeHTML() : ""}
           <button class="btn">${mode === "login" ? "Prihlásiť sa" : mode === "signup" ? "Vytvoriť účet" : "Poslať odkaz"}</button>
           <p class="hint" role="alert" id="authMsg">${esc(note)}</p>
         </form>
@@ -4216,6 +4251,14 @@ function renderAuth(mode = "welcome", note = "") {
       </div>
     </section>`;
   $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));
+  if (mode !== "reset") googleReady.then((on) => {
+    const box = $("#gBox"); if (!on || !box) return;
+    box.innerHTML = (inAppBrowser ? `<p class="hint">Prihlásenie cez Google v tomto okne nefunguje. Otvor <b>${esc(location.host)}</b> v Safari alebo v Chrome.</p>`
+      : `<button type="button" class="g-btn" id="gBtn"><svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Pokračovať cez Google</span></button>`)
+      + `<p class="g-or"><span>alebo e-mailom</span></p>`;
+    box.hidden = false;
+    const b = $("#gBtn"); if (b) b.onclick = () => { b.disabled = true; googleLogin().catch((e) => { console.error(e); b.disabled = false; $("#authMsg").textContent = G_FAIL; }); };
+  });
   $("#authForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target), msg = $("#authMsg"), btn = e.target.querySelector("button");
@@ -4226,9 +4269,9 @@ function renderAuth(mode = "welcome", note = "") {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       } else if (mode === "signup") {
-        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split("#")[0] } });
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split("#")[0], data: { terms_at: new Date().toISOString() } } });
         if (error) throw error;
-        if (!data.session) { renderAuth("login", "Skontroluj e-mail a potvrď účet. Potom sa prihlás."); return; }
+        if (!data.session) { renderAuth("login", "Skontroluj e-mail a potvrď účet. Potom sa prihlás. Ak nič nepríde, tento e-mail už možno účet má, skús sa prihlásiť alebo si nastav nové heslo."); return; }
       } else {
         const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] });
         if (error) throw error;
@@ -4237,7 +4280,7 @@ function renderAuth(mode = "welcome", note = "") {
       }
     } catch (err) {
       const m = String(err.message || err);
-      msg.textContent = /Invalid login/i.test(m) ? "Nesprávny e-mail alebo heslo." : /registered/i.test(m) ? "Tento e-mail už má účet. Prihlás sa." : /confirm/i.test(m) ? "Najprv potvrď e-mail (odkaz ti prišiel do schránky)." : /fetch|network/i.test(m) ? "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús znova." : /rate limit/i.test(m) ? "Priveľa pokusov naraz. Skús to o chvíľu." : "Niečo sa pokazilo: " + m;
+      msg.textContent = /Invalid login/i.test(m) ? "Nesprávny e-mail alebo heslo." + ($("#gBtn") ? " Ak si účet vytvorila cez Google, použi tlačidlo hore." : "") : /registered/i.test(m) ? "Tento e-mail už má účet. Prihlás sa." : /confirm/i.test(m) ? "Najprv potvrď e-mail (odkaz ti prišiel do schránky)." : /fetch|network/i.test(m) ? "Nepodarilo sa spojiť so serverom. Skontroluj internet a skús znova." : /rate limit/i.test(m) ? "Priveľa pokusov naraz. Skús to o chvíľu." : "Niečo sa pokazilo: " + m;
       btn.disabled = false;
     }
   };
@@ -4324,6 +4367,13 @@ async function boot() {
   readRecFromUrl();
   const local = await LocalStore.load();
   if (sb) {
+    let gNote = "";
+    if (googleBack) {
+      if (googleBack.token && googleBack.nonce) {
+        const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: googleBack.token, nonce: googleBack.nonce }).catch((e) => ({ error: e }));
+        if (error) { console.error(error); gNote = G_FAIL; }
+      } else gNote = googleBack.error === "access_denied" ? "Prihlásenie cez Google si zrušila." : G_FAIL;
+    }
     try {
       const { data } = await sb.auth.getSession();
       user = data.session && data.session.user;
@@ -4334,12 +4384,43 @@ async function boot() {
       if (!had && user) startCloud(local);
     });
     logVisit();
-    if (!user) { applyTheme(); renderAuth(); return; }
+    if (!user) { applyTheme(); renderAuth(gNote ? "login" : "welcome", gNote); return; }
     return startCloud(local);
   }
   state = { ...defaults(), ...(local || {}), settings: { ...defaults().settings, ...((local || {}).settings || {}) } };
   applyTheme(); render();
   findCovers();
+}
+/* Nový účet bez zaznamenaného súhlasu (vzniká pri prvom prihlásení cez Google). Kým nesúhlasí, nič sa neuloží. */
+function askConsent() {
+  document.body.classList.add("bare");
+  return new Promise((done) => {
+    $("#main").innerHTML = `<section class="auth"><div class="card">
+      <h1>Ešte jedna vec</h1>
+      <p>Pre <b>${esc(user.email)}</b> tu zatiaľ žiadna knižnica nie je. Vytvoríme ti novú.</p>
+      <form id="okForm" class="grid2" style="grid-template-columns:minmax(0,1fr)">
+        ${agreeHTML()}
+        <button class="btn">Vytvoriť účet</button>
+        <p class="hint" role="alert" id="okMsg"></p>
+      </form>
+      <p class="hint">Už v appke knihy máš? Potom si sa kedysi registrovala s iným e-mailom. Vráť sa a prihlás sa ním.</p>
+      <button type="button" class="btn quiet small auth-back" id="okNo">← Späť, účet nevytvárať</button>
+    </div></section>`;
+    $("#okForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector("button"); btn.disabled = true;
+      const { error } = await sb.auth.updateUser({ data: { terms_at: new Date().toISOString() } }).catch((x) => ({ error: x }));
+      if (error) { console.error(error); btn.disabled = false; $("#okMsg").textContent = OFFLINE_MSG; return; }
+      done(true);
+    };
+    $("#okNo").onclick = async (e) => {
+      e.target.disabled = true;
+      // prázdny účet, ktorý práve vznikol cez Google, po sebe nenechať; starší účet s heslom sa iba odhlási
+      if (!providers().includes("email")) { const { error } = await sb.rpc("delete_my_account"); if (error) console.warn(error); }
+      try { await sb.auth.signOut({ scope: "local" }); } catch { /* účet už neexistuje */ }
+      done(false);
+    };
+  });
 }
 let cloudStarted = false;
 async function startCloud(local) {
@@ -4352,6 +4433,11 @@ async function startCloud(local) {
   try {
     let remote = await CloudStore.load();
     if (!remote) {
+      if (!(user.user_metadata || {}).terms_at && !(await askConsent())) {
+        store = LocalStore; user = null; cloudStarted = false;
+        renderAuth("login", "Účet sme nevytvorili."); return;
+      }
+      $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
       remote = local && local.books && local.books.length ? local : defaults();
       await CloudStore.save(remote);
       if (local && local.books && local.books.length) toast("Knihy z tohto prehliadača som presunula do tvojho účtu.");

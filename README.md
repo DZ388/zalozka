@@ -27,6 +27,13 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Prihlásenie cez Google
+Tlačidlo **Pokračovať cez Google** sa ukáže, až keď platí oboje: v `config.js` je vyplnený `googleClientId` a v Supabase je zapnutý provider Google.
+- Kto už má účet s heslom na tej istej adrese, dostane sa do toho istého účtu so svojimi knihami a heslo mu ostane. S inou adresou by vznikol nový účet, appka na to pred vytvorením upozorní.
+- Nový človek najprv potvrdí vek a pravidlá, dovtedy sa mu nič neuloží.
+- V Google Cloud (Google Auth Platform → Clients, typ Web application) musí byť medzi **Authorized redirect URIs** presne `https://mojapolicka.sk/`. Client secret appka nepoužíva, patrí len do Supabase.
+- V okne vnútri Instagramu či Facebooku Google prihlásenie nedovolí, appka tam poradí otvoriť stránku v prehliadači.
+
 ## Import z Goodreads
 **Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v appke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v appke sú, sa preskočia, a celý import sa dá hneď vrátiť.
 - Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
@@ -79,7 +86,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 
 ## Pred verejným spustením: súkromie, bezpečie a zálohy
 - Raz treba zapnúť v Supabase (až po všetkých ostatných súboroch): **SQL Editor → New query →** vlož celý obsah súboru `spustenie.sql` **→ Run**.
-- **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
+- **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom (kto sa prihlasuje len cez Google, napíše svoj e-mail) a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
 - **Nahlasovanie:** v chate, pri odkazoch v knižnici a pri odporúčaniach. Správkyňa vidí nahlásený text v **Nastavenia → Správa appky → Nahlásenia** a rozhodne, či ostane, zmaže sa, alebo sa autorke pozastaví písanie.
 - **Blokovanie:** zablokovaná sa odoberie z priateliek a jej ďalšie žiadosti a odporúčania sa potichu zahodia.
 - **Nočné zálohy:** databáza si odkladá zmenené knižnice (posledné 2 verzie a jednu z každého týždňa, najviac 3 týždne). Každá si staršiu verziu vráti v **Nastavenia → Záloha**.
