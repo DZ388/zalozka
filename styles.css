@@ -1267,6 +1267,23 @@ html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .d
 .slip .row{gap:8px}
 @media (max-width:560px){.visit-acts{width:100%}.visit-acts .btn{flex:1}.visit-book{grid-template-columns:88px minmax(0,1fr)}}
 
+/* ===== Obrázok na zdieľanie ===== */
+.share-body{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:start}
+.share-prev{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center}
+.share-prev img{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .2s ease}
+.share-prev[aria-busy=true] img{opacity:.35}
+.share-prev p{position:relative;z-index:1;margin:0;padding:8px 14px;border-radius:999px;background:var(--bg);color:var(--ink);font-weight:600;text-align:center}
+.share-side{display:grid;gap:14px;justify-items:start}
+.share-side label,.share-side .btn{width:100%}
+.share-side .btn[aria-disabled=true]{opacity:.5;pointer-events:none}
+.share-side .hint{margin:0}
+.lib-shop{flex-wrap:wrap}
+@media (max-width:560px){
+  .share-body{grid-template-columns:1fr;gap:16px}
+  .share-prev{height:min(42vh,420px);margin:0 auto}
+  .share-side .seg{width:100%}.share-side .seg button{flex:1}
+}
+
 /* ---------- import z Goodreads ---------- */
 .gr-steps{margin:16px 0 0;padding-left:24px;display:grid;gap:16px}
 .gr-steps li{padding-left:4px}

@@ -39,6 +39,11 @@ V detaile knihy ťukni na **Odfotiť obálku** (pri ručnom pridaní sú tlačid
 V detaile knihy ťukni na **Odfotiť chrbát**, odfoť ho (alebo vyber fotku) a potiahni štyri body na jeho rohy. Appka fotku vyrovná a kniha stojí na poličke s ozajstným chrbtom. Tlačidlom **Zmeniť chrbát → Vrátiť pôvodný chrbát** sa dá kedykoľvek vrátiť nakreslený.
 Fotka sa ukladá zmenšená priamo ku knihám v tvojom účte, v Supabase netreba nič spúšťať.
 
+## Obrázok na zdieľanie
+V Knižnici ťukni na **Zdieľať poličku**, v Štatistikách na **Zdieľať rok**. Appka nakreslí obrázok 1080 × 1920 (Instagram stories) v tvojej téme, aj s dekoráciami. Môžeš si vybrať poličku, skrinku alebo rok a či majú byť knihy chrbtom alebo obálkou.
+- Na mobile sa obrázok pošle tlačidlom **Zdieľať** priamo do Instagramu či WhatsAppu, na počítači sa uloží.
+- Kreslí sa v prehliadači (`share.js`), v Supabase netreba nič spúšťať. Obálky z Google Books a obalkyknih.cz idú cez verejný prevodník obrázkov wsrv.nl, lebo ich servery inak nedovolia obálku do obrázka vložiť. Prevodník dostane len adresu obálky. Keď nefunguje, kniha má nakreslenú obálku s názvom.
+
 ## Odporučiť knihu kamarátke
 V detaile knihy ťukni na **Odporučiť kamarátke**.
 - **Priamo v appke** (ty aj kamarátka ste prihlásené): vyber kamarátku alebo napíš jej e-mail, ktorým sa prihlasuje. Kniha sa jej ukáže na úvode v časti „Odporúčania pre teba“. Appka si kamarátku zapamätá, nabudúce ju len ťukneš.

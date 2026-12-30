@@ -994,7 +994,7 @@ function renderLibrary() {
   $("#main").innerHTML = `
     <div class="lib-top">
       <h1>Moja knižnica</h1>
-      <div class="lib-shop"><button type="button" class="btn small" data-act="shop">Obchod s dekoráciami</button></div>
+      <div class="lib-shop">${state.books.length ? `<button type="button" class="btn ghost small" data-act="share">${SHAREICO} Zdieľať poličku</button>` : ""}<button type="button" class="btn small" data-act="shop">Obchod s dekoráciami</button></div>
     </div>
     ${creditsNote()}
     <div class="shelf-tabs" role="group" aria-label="Polička">
@@ -1246,6 +1246,7 @@ function commitMove(id, zoneEl, fromZone) {
 
 /* ---------- skrinky, dekorácie a kredity ---------- */
 const PENCIL = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-9.5a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6 2.8 2.8z" fill="currentColor"/></svg>';
+const SHAREICO = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 2l5 5-1.4 1.4L13 5.8V15h-2V5.8L8.4 8.4 7 7zM5 11h3v2H6v7h12v-7h-2v-2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" fill="currentColor"/></svg>';
 const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>';
 // drevo a farby skriniek (fotky dreva Poly Haven CC0; farebné = natreté bielené drevo)
 const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"], ["zamocke", "Zámocké drevo"], ["zelena", "Tmavozelená"], ["breza", "Svetlá breza"], ["lodne", "Lodné dosky"], ["kov", "Tmavý kov"], ["mramor", "Mramor"], ["zrub", "Zrubové drevo"], ["kaviaren", "Kaviarenské drevo"], ["machove", "Machové drevo"], ["naplavene", "Biele naplavené drevo"], ["medove", "Medové drevo"]];
@@ -1756,7 +1757,7 @@ function renderStats() {
 
   $("#main").innerHTML = `
     <div class="section-head"><h1 style="margin:0">Štatistiky</h1>
-      <label class="row" style="font-weight:600">Rok <select id="yearSel" style="width:auto">${[...years].sort((a, b) => b - a).map((y) => `<option ${y === statYear ? "selected" : ""}>${y}</option>`).join("")}</select></label></div>
+      <div class="row">${done.length ? `<button type="button" class="btn small" data-act="share-year">${SHAREICO} Zdieľať rok ${statYear}</button>` : ""}<label class="row" style="font-weight:600">Rok <select id="yearSel" style="width:auto">${[...years].sort((a, b) => b - a).map((y) => `<option ${y === statYear ? "selected" : ""}>${y}</option>`).join("")}</select></label></div></div>
     <div class="kpis">
       <div class="stat"><b>${done.length}</b><span>${plural(done.length, "prečítaná kniha", "prečítané knihy", "prečítaných kníh")}</span></div>
       <div class="stat"><b>${pages.toLocaleString("sk-SK")}</b><span>prečítaných strán</span></div>
@@ -1786,6 +1787,138 @@ function renderStats() {
       ${longest && longest.pages ? `<div class="card"><h3>Najhrubšia kniha</h3><p><b>${esc(longest.title)}</b><br><span class="muted">${nStran(longest.pages)}</span></p></div>` : ""}
     </div>` : ""}`;
   $("#yearSel").onchange = (e) => { statYear = +e.target.value; renderStats(); $("#yearSel").focus(); };
+}
+
+/* ---------- obrázok na zdieľanie (kreslí share.js) ---------- */
+function shareTheme() {
+  const root = document.documentElement, cs = getComputedStyle(root), v = (n) => cs.getPropertyValue(n).trim();
+  return { bg: v("--bg"), ink: v("--ink"), accent: v("--accent"), brand: v("--brand"), head: v("--font-head"), body: v("--font-body"), light: cs.colorScheme === "light" };
+}
+// drevo skrinky podľa CSS, aby obrázok vyzeral ako knižnica v appke
+function shareWood(wood) {
+  const el = document.createElement("div");
+  el.className = "case"; el.dataset.wood = wood; el.hidden = true;
+  document.body.append(el);
+  const cs = getComputedStyle(el), src = (cs.getPropertyValue("--tex").match(/img\/[\w.-]+/) || [""])[0], dim = cs.getPropertyValue("--dim").trim();
+  el.remove();
+  return { src, dim, light: /biele|ruzova|mramor|breza|naplavene/.test(src) };
+}
+function shareBook(b, view) {
+  const ph = spinePhoto(b), [bg, ink] = spineColors(b);
+  return {
+    kind: "book", title: view === "covers" ? b.title : spineTitle(b.title), author: view === "covers" ? b.authors[0] || "" : (b.authors[0] || "").split(" ").pop(),
+    cover: b.cover || "", hue: hueOf(b.title || "?"), bg, ink, lt: isLightInk(ink), v: hueOf(b.title + "v") % 3, reading: b.shelf === "reading",
+    w: Math.round(Math.max(26, Math.min(60, 18 + (b.pages || 260) / 15))),
+    hf: ph ? 0.9 + (hueOf(b.id) % 11) / 100 : 0.8 + (hueOf(b.id) % 21) / 100,
+    photoSrc: ph ? ph.src : "", r: ph ? ph.r : 0,
+  };
+}
+// jedna polica aj s dekoráciami, v rovnakom poradí ako v knižnici
+function shareZone(z, label, view) {
+  const decos = decorList().filter((d) => d.zone === z && DECOR[d.item]);
+  const flow = decos.filter((d) => !DECOR[d.item].top).sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
+  const deco = (d) => ({ kind: "deco", title: "", author: "", src: decorImg(d.item), h: DECOR[d.item].h, a: DECOR[d.item].a });
+  const items = []; let j = 0;
+  zoneBooks(z, LIB_SORTERS[libSort] || LIB_SORTERS.manual).forEach((b, i) => { while (j < flow.length && (flow[j].pos ?? 1e9) <= i) items.push(deco(flow[j++])); items.push(shareBook(b, view)); });
+  while (j < flow.length) items.push(deco(flow[j++]));
+  const top = decos.find((d) => DECOR[d.item].top);
+  return { label, items, lightsSrc: top ? decorImg(top.item) : "" };
+}
+const SHARE_TITLES = { all: "Moja knižnica", reading: "Práve čítam", want: "Chcem si prečítať", read: "Prečítané" };
+function shareShelfData(which, view) {
+  const c = which.startsWith("c:") ? caseById(which.slice(2)) : null;
+  const zones = which === "all" ? SHELF_ORDER.map((z) => shareZone(z, SHELVES[z], view)).filter((z) => z.items.length) : [shareZone(which, "", view)];
+  const count = zones.reduce((s, z) => s + z.items.filter((i) => i.kind === "book").length, 0);
+  return { kind: "shelf", view, zones, count, title: c ? c.name : SHARE_TITLES[which], sub: nKnih(count), genre: state.settings.genre, theme: shareTheme(), wood: shareWood(c ? c.wood || "dub" : state.settings.mainWood || "auto") };
+}
+function shareYearData(y, view) {
+  const done = finishedIn(y).sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.endDate.localeCompare(a.endDate));
+  const pages = done.reduce((s, b) => s + (b.pages || 0), 0), rated = done.filter((b) => b.rating);
+  const st = streaks(), days = Object.keys(st.info).filter((d) => d.startsWith(String(y)) && st.ok(d)).length;
+  const authors = {};
+  done.forEach((b) => b.authors[0] && (authors[b.authors[0]] = (authors[b.authors[0]] || 0) + 1));
+  const topA = Object.entries(authors).sort((a, b) => b[1] - a[1])[0];
+  const longest = [...done].sort((a, b) => (b.pages || 0) - (a.pages || 0))[0];
+  const best = rated[0];
+  const facts = [];
+  if (best && best.rating >= 4) facts.push([`Najlepšia kniha ${"★".repeat(best.rating)}`, spineTitle(best.title)]);
+  if (topA && topA[1] > 1) facts.push([`Najčítanejší autor / autorka (${topA[1]}×)`, topA[0]]);
+  if (facts.length < 2 && longest && longest.pages && longest !== best) facts.push([`Najhrubšia kniha (${nStran(longest.pages)})`, spineTitle(longest.title)]);
+  const stats = [[String(done.length), plural(done.length, "kniha", "knihy", "kníh")]];
+  if (pages) stats.push([pages.toLocaleString("sk-SK"), plural(pages, "strana", "strany", "strán")]);
+  if (days > 1) stats.push([String(days), `${plural(days, "deň", "dni", "dní")} s knihou`]);
+  if (rated.length) stats.push([(rated.reduce((s, b) => s + b.rating, 0) / rated.length).toFixed(1).replace(".", ",") + " ★", "priemer"]);
+  return { kind: "year", view, year: String(y), title: "Môj čitateľský rok", sub: "", count: done.length, zones: [{ label: "", items: done.map((b) => shareBook(b, view)) }], stats: stats.slice(0, 4), facts, genre: state.settings.genre, theme: shareTheme(), wood: shareWood(state.settings.mainWood || "auto") };
+}
+function openShare(kind) {
+  const d = $("#shareDlg");
+  const years = [...new Set(state.books.filter((b) => b.shelf === "read" && b.endDate).map((b) => +b.endDate.slice(0, 4)))].sort((a, b) => b - a);
+  const has = (z) => zoneBooks(z).length;
+  const shelves = [["all", "Celá knižnica"], ...SHELF_ORDER.map((z) => [z, SHELVES[z]]), ...caseList().map((c) => ["c:" + c.id, c.name])].filter(([z]) => (z === "all" ? SHELF_ORDER.some(has) : has(z)));
+  const opts = [...shelves.map(([z, n]) => ["s:" + z, n]), ...years.map((y) => ["y:" + y, `Zhrnutie roka ${y}`])];
+  if (!opts.length) { toast("Najprv pridaj na poličku aspoň jednu knihu."); return; }
+  let what = kind === "year" ? "y:" + statYear : "s:" + libShelf;
+  if (!opts.some(([v]) => v === what)) {
+    if (kind === "year") { toast(`V roku ${statYear} zatiaľ nemáš dočítanú knihu s dátumom.`); return; }
+    what = opts[0][0];
+  }
+  let view = kind === "year" ? "covers" : shelfView, run = 0, file = null, url = "";
+  const group = (p, label) => { const g = opts.filter(([v]) => v.startsWith(p)); return g.length ? `<optgroup label="${label}">${g.map(([v, n]) => `<option value="${esc(v)}"${v === what ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>` : ""; };
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2 id="shareTitle">Obrázok na zdieľanie</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body share-body">
+      <div class="share-prev" aria-busy="true"><img alt="" hidden><p class="muted" role="status"></p></div>
+      <div class="share-side">
+        <label>Čo má byť na obrázku<select id="shareWhat">${group("s:", "Poličky")}${group("y:", "Zhrnutie roka")}</select></label>
+        <div class="seg" role="group" aria-label="Ako sú knihy uložené">
+          <button type="button" data-sview="spines">Chrbtom</button><button type="button" data-sview="covers">Obálkou</button>
+        </div>
+        <button type="button" class="btn" id="shareGo" disabled hidden>Zdieľať</button>
+        <a class="btn" id="shareSave" aria-disabled="true">Uložiť obrázok</a>
+        <p class="hint">Obrázok má veľkosť na Instagram stories a farby tvojej témy. Vidia ho len tí, ktorým ho pošleš.</p>
+      </div>
+    </div>`;
+  const prev = $(".share-prev", d), img = $("img", prev), msg = $("p", prev), go = $("#shareGo", d), dl = $("#shareSave", d);
+  const free = () => { if (url) URL.revokeObjectURL(url); url = ""; file = null; };
+  const paint = async () => {
+    const me = ++run;
+    $$("[data-sview]", d).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sview === view)));
+    prev.setAttribute("aria-busy", "true"); msg.hidden = false; msg.textContent = "Kreslím obrázok…";
+    go.disabled = true; dl.removeAttribute("href"); dl.setAttribute("aria-disabled", "true");
+    try {
+      const id = what.slice(2), year = what.startsWith("y:");
+      const data = year ? shareYearData(+id, view) : shareShelfData(id, view);
+      const blob = await ZShare.toBlob(await ZShare.draw(data));
+      if (me !== run || !d.open) return;
+      free();
+      const name = `zalozka-${year ? id : fold(data.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "policka"}.jpg`;
+      file = new File([blob], name, { type: "image/jpeg" }); url = URL.createObjectURL(blob);
+      img.src = url; img.hidden = false; img.alt = `Náhľad obrázka: ${year ? `čitateľský rok ${id}` : data.title}, ${nKnih(data.count)}`;
+      msg.hidden = true; msg.textContent = "";
+      dl.href = url; dl.download = name; dl.removeAttribute("aria-disabled");
+      const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      go.hidden = !can; go.disabled = !can; dl.classList.toggle("ghost", can);
+    } catch (e) {
+      console.error(e);
+      if (me === run) { img.hidden = true; msg.hidden = false; msg.textContent = "Obrázok sa nepodarilo nakresliť. Skús to znova."; }
+    }
+    if (me === run) prev.setAttribute("aria-busy", "false");
+  };
+  $("#shareWhat", d).onchange = (e) => {
+    const was = what[0]; what = e.target.value;
+    if (was !== what[0]) view = what[0] === "y" ? "covers" : shelfView; // zhrnutie roka vyzerá najlepšie s obálkami
+    paint();
+  };
+  $$("[data-sview]", d).forEach((b) => (b.onclick = () => { view = b.dataset.sview; paint(); }));
+  go.onclick = async () => {
+    if (!file) return;
+    try { await navigator.share({ files: [file] }); }
+    catch (e) { if (!e || e.name !== "AbortError") toast("Zdieľanie sa nepodarilo. Obrázok si ulož a pridaj ho ručne."); }
+  };
+  dl.onclick = () => { if (dl.href) toast("Obrázok je uložený v stiahnutých súboroch."); };
+  d.onclose = () => { run++; free(); d.innerHTML = ""; };
+  d.showModal();
+  paint();
 }
 
 /* ---------- badges page ---------- */
@@ -3832,6 +3965,8 @@ document.addEventListener("click", async (e) => {
   else if (ds.act === "add") openAdd();
   else if (ds.act === "goodreads") { ["#addDlg", "#setDlg"].forEach((x) => $(x).open && $(x).close()); openGoodreads(); }
   else if (ds.act === "shop") openShop();
+  else if (ds.act === "share") openShare("shelf");
+  else if (ds.act === "share-year") openShare("year");
   else if (ds.act === "case-new") openCaseEdit("new");
   else if (ds.caseEdit) openCaseEdit(ds.caseEdit);
   else if (ds.deco) openDeco(ds.deco);
