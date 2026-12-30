@@ -585,6 +585,44 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
 .spine.v2.lt .sp-t span{color:color-mix(in srgb,var(--c) 75%,#fff)}
 .spine.v2 .sp-t{left:9%;right:9%}
 
+/* ---- skutočný chrbát z fotky ---- */
+.sb-body.spine.photo{width:max(16px,calc(var(--bookmax) * var(--hf,1) * var(--r) * 1.2));background:#2a2320;border-radius:2px}
+.spine.photo img{display:block;width:100%;height:100%;object-fit:fill}
+.spine.photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.34) 0,rgba(0,0,0,.06) 9%,rgba(255,255,255,.12) 24%,transparent 45%,transparent 78%,rgba(0,0,0,.34) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.35)}
+.spine-block{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px}
+.spine-block .btn{width:100%}
+.spine-thumb{display:block;height:150px;aspect-ratio:var(--r);border-radius:2px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,.2),0 6px 14px rgba(0,0,0,.2)}
+.spine-thumb img{display:block;width:100%;height:100%}
+@media (max-width:640px){
+  .detail .cover-col{gap:8px 14px;grid-template-rows:1fr auto auto}
+  .detail .cover-col>.cover{grid-row:1/4;align-self:start}
+  .detail .cover-col>:not(.cover){grid-column:2;margin-top:0!important}
+  .spine-block{flex-direction:row}.spine-block .btn{flex:1;width:auto}.spine-thumb{height:92px;flex:none}
+}
+.spine-tips{margin:10px 0 18px;padding-left:20px;color:var(--muted);display:grid;gap:4px}
+.spine-how{margin:0 0 12px}
+.spine-work{display:flex;gap:18px;justify-content:center;align-items:center}
+.spine-stage{--sh:min(56vh,520px);position:relative;flex:0 1 calc(var(--sh) * var(--ar,.75));min-width:0;aspect-ratio:var(--ar,.75);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:move}
+.spine-stage>canvas[data-photo]{display:block;width:100%;height:100%;border-radius:8px}
+.spine-stage>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.spine-stage .dim{fill:rgba(0,0,0,.5)}
+.spine-stage .edge{fill:none;stroke:#ffd54a;stroke-width:2px;vector-effect:non-scaling-stroke}
+/* bod je presne na rohu, plocha na chytenie je posunutá von, aby sa pri úzkom chrbte neprekrývali */
+.spine-dot{all:unset;position:absolute;width:44px;height:44px;margin:-22px;cursor:grab;touch-action:none}
+.spine-dot::before{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px;border-radius:50%;background:#ffd54a;border:2px solid #1d1608;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.spine-dot:focus-visible::before{outline:3px solid #fff;outline-offset:1px}
+.spine-dot.c0,.spine-dot.c3{clip-path:inset(0 12px 0 0)}
+.spine-dot.c1,.spine-dot.c2{clip-path:inset(0 0 0 12px)}
+.spine-loupe{position:absolute;z-index:3;top:8px;left:8px;width:112px;height:112px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);pointer-events:none}
+.spine-loupe.right{left:auto;right:8px}
+.spine-loupe.low{top:auto;bottom:8px}
+.spine-prev{margin:0;flex:none;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.spine-prev canvas{height:166px;width:auto;border-radius:2px;box-shadow:3px 0 6px rgba(0,0,0,.35)}
+.spine-acts{margin-top:10px}
+.spine-again{margin-top:10px;font-size:14px}
+.spine-again .btn.ghost{border-color:transparent;background:transparent}
+.spine-dot,.spine-stage *{-webkit-tap-highlight-color:transparent}
+
 /* ---- obálkou dopredu ---- */
 .view-covers .books{gap:0 18px;padding:0 24px}
 .sb-body.face{width:calc(var(--bookmax) * 2 / 3)}
@@ -839,6 +877,8 @@ dialog.sheet.chat[open]{display:flex}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.2),2px 0 3px -1px rgba(0,0,0,.6)}
 .bx-sp::before{content:"";position:absolute;left:0;right:0;top:12%;height:3px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);opacity:.45}
 .bx-sp{position:relative}
+.bx-sp.photo{background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.1) 30%,transparent 55%,rgba(0,0,0,.35)),var(--ph) center/100% 100%}
+.bx-sp.photo::before{display:none}
 .bx-tag{position:absolute;z-index:4;left:50%;top:64%;transform:translateX(-50%) rotate(-2.5deg);display:flex;flex-direction:column;align-items:center;gap:1px;min-width:42%;padding:calc(5px * var(--s)) calc(9px * var(--s)) calc(6px * var(--s));
   font:italic 600 calc(11.5px * var(--s))/1.05 var(--font-head);color:#3b2a16;white-space:nowrap;text-align:center;
   background:linear-gradient(170deg,rgba(255,255,255,.35),transparent 40%),linear-gradient(180deg,#ecdcb8,#d9c39a);border-radius:2px;
