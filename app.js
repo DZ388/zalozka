@@ -1,4 +1,4 @@
-/* Záložka – čitateľský denník. Vanilla JS, no build step. */
+/* Moja polička – čitateľský denník. Vanilla JS, no build step. */
 {
 "use strict";
 
@@ -193,7 +193,7 @@ function knihovny(q, type, lang, signal) {
     .catch((e) => { if (signal.aborted) throw e; return []; })
     .finally(() => { clearTimeout(t); signal.removeEventListener("abort", stop); });
 }
-// Spoločná databáza Záložky: knihy, ktoré schválila administrátorka (len po prihlásení)
+// Spoločná databáza: knihy, ktoré schválila administrátorka (len po prihlásení)
 function fromCatalog(r) {
   const isbn = r.isbn || "", lang = r.lang || "";
   return { src: "zalozka", key: "z:" + r.id, catId: r.id, extKeys: r.ext_keys || [], title: r.title, authors: r.authors || [],
@@ -205,7 +205,7 @@ function catalog(q, signal) {
     .then(({ data, error }) => { if (signal.aborted) throw new DOMException("aborted", "AbortError"); return error ? [] : (data || []).map(fromCatalog); })
     .catch((e) => { if (signal.aborted) throw e; return []; });
 }
-// je výsledok tá istá kniha, ktorú už mám na poličke? (aj keď ju medzitým schválili do databázy Záložky)
+// je výsledok tá istá kniha, ktorú už mám na poličke? (aj keď ju medzitým schválili do spoločnej databázy)
 const sameBook = (b, r) => b.key === r.key || (r.isbn && b.isbn === r.isbn) || (r.extKeys || []).includes(b.key) || (b.catId && b.catId === r.catId);
 // Slovak first, then Czech, then everything else
 async function searchBooks(q, signal) {
@@ -220,7 +220,7 @@ async function searchBooks(q, signal) {
        google(q, "", signal),
        softOL(getJSON(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12&fields=${fields}`, signal).then((j) => (j.docs || []).map(fromOL)))];
   const lists = await Promise.all(jobs);
-  // schválené knihy zo Záložky majú prednosť: tú istú knihu z Google alebo knižníc už neukážeme
+  // schválené knihy zo spoločnej databázy majú prednosť: tú istú knihu z Google alebo knižníc už neukážeme
   const catKeys = new Map(), catIsbn = new Map();
   for (const c of lists[0]) { c.extKeys.forEach((k) => catKeys.set(k, c)); if (c.isbn) catIsbn.set(c.isbn, c); }
   for (let i = 1; i < lists.length; i++) lists[i] = lists[i].filter((b) => {
@@ -467,7 +467,7 @@ function renderHome() {
 
   ${requestsHTML()}
 
-  ${isAdmin && adminPending ? `<section class="section"><a class="card admin-note" href="#navrhy"><b>${adminPending === 1 ? "1 návrh knihy čaká" : adminPending < 5 ? adminPending + " návrhy kníh čakajú" : adminPending + " návrhov kníh čaká"} na schválenie</b><span class="muted">Skontroluj ich a pridaj do spoločnej databázy Záložky.</span></a></section>` : ""}
+  ${isAdmin && adminPending ? `<section class="section"><a class="card admin-note" href="#navrhy"><b>${adminPending === 1 ? "1 návrh knihy čaká" : adminPending < 5 ? adminPending + " návrhy kníh čakajú" : adminPending + " návrhov kníh čaká"} na schválenie</b><span class="muted">Skontroluj ich a pridaj do spoločnej databázy.</span></a></section>` : ""}
 
   ${adminNotesHTML()}
 
@@ -1895,7 +1895,7 @@ function openShare(kind) {
       const blob = await ZShare.toBlob(await ZShare.draw(data));
       if (me !== run || !d.open) return;
       free();
-      const name = `zalozka-${year ? id : fold(data.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "policka"}.jpg`;
+      const name = `moja-policka-${year ? id : fold(data.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "policka"}.jpg`;
       file = new File([blob], name, { type: "image/jpeg" }); url = URL.createObjectURL(blob);
       img.src = url; img.hidden = false; img.alt = `Náhľad obrázka: ${year ? `čitateľský rok ${id}` : data.title}, ${nKnih(data.count)}`;
       msg.hidden = true; msg.textContent = "";
@@ -1992,7 +1992,7 @@ function renderOnboarding() {
   $("#main").innerHTML = `
     <section class="auth" style="max-width:720px">
       <div class="card">
-        <h1>Vitaj v Záložke</h1>
+        <h1>Vitaj v Mojej poličke</h1>
         <p class="muted">Tvoj čitateľský denník. Najprv si ho prispôsob, potom pridáš prvú knihu.</p>
         <form id="onb">
           <label>Ako ťa mám oslovovať?<input name="name" autocomplete="given-name" placeholder="Tvoje meno" value="${esc(state.settings.name)}"></label>
@@ -2040,7 +2040,7 @@ function resultHTML(r, i) {
   const owned = state.books.find((b) => sameBook(b, r));
   return `<div class="result">
     ${coverHTML(r)}
-    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${r.src === "zalozka" ? `<span class="lang lang-z" title="Overené v spoločnej databáze Záložky">Záložka</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
+    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${r.src === "zalozka" ? `<span class="lang lang-z" title="Overené v spoločnej databáze Mojej poličky">Overená</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
     <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
       `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn ghost small" data-pick="${i}" data-shelf="read">Už prečítaná</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
   </div>`;
@@ -2376,14 +2376,14 @@ function openRecommend(id) {
       <p class="muted" style="margin-bottom:14px">${esc(b.title)}${b.authors.length ? ` · ${esc(b.authors.join(", "))}` : ""}</p>
       ${cloud ? `
         ${friends.length ? `<fieldset class="friends"><legend>Komu?</legend><div class="row">${friends.map((f, i) => `<button type="button" class="chip-btn" data-friend="${i}" aria-pressed="false">${esc(f.name || f.email)}</button>`).join("")}</div></fieldset>` : ""}
-        <label${friends.length ? ' style="margin-top:10px"' : ""}>${friends.length ? "alebo e-mail inej kamarátky" : "E-mail kamarátky"}<input id="recTo" type="email" autocomplete="off" placeholder="ten, ktorým sa prihlasuje do Záložky"></label>
+        <label${friends.length ? ' style="margin-top:10px"' : ""}>${friends.length ? "alebo e-mail inej kamarátky" : "E-mail kamarátky"}<input id="recTo" type="email" autocomplete="off" placeholder="ten, ktorým sa prihlasuje do Mojej poličky"></label>
         <label style="margin-top:12px" id="recToNameL" hidden>Ako sa volá? <span class="muted" style="font-weight:400">(zapamätám si ju)</span><input id="recToName" maxlength="40"></label>` : ""}
       <label style="margin-top:12px">Tvoje meno<input id="recFrom" value="${esc(s.name)}" autocomplete="given-name" required maxlength="40" placeholder="Aby vedela, od koho to je"></label>
       <label style="margin-top:12px">Prečo by si ju mala prečítať? <span class="muted" style="font-weight:400">(nepovinné)</span><textarea id="recNote" maxlength="300" placeholder="Toto si musíš prečítať! Nevedela som sa odtrhnúť…">${esc(suggested)}</textarea></label>
       <p class="hint" id="recMsg" role="alert"></p>
-      ${cloud ? `<button class="btn" style="width:100%;margin-top:12px" id="recSend">Poslať v Záložke</button>
-        <button type="button" class="btn quiet small" style="margin-top:8px" id="recLinkBtn">Nemá Záložku? Poslať odkazom</button>
-        <p class="hint">Kamarátka ju uvidí na úvode Záložky, keď sa prihlási.</p>`
+      ${cloud ? `<button class="btn" style="width:100%;margin-top:12px" id="recSend">Poslať priamo v appke</button>
+        <button type="button" class="btn quiet small" style="margin-top:8px" id="recLinkBtn">Ešte appku nemá? Poslať odkazom</button>
+        <p class="hint">Kamarátka ju uvidí na úvode appky, keď sa prihlási.</p>`
       : `<button class="btn" style="width:100%;margin-top:12px" id="recLinkBtn" type="button">${navigator.share ? "Poslať odkaz" : "Kopírovať odkaz"}</button>
         <p class="hint">Kamarátka dostane odkaz. Keď ho otvorí, uvidí knihu aj tvoj odkaz a jedným ťuknutím si ju pridá na poličku Chcem si prečítať.</p>`}
       <div id="recOut" hidden style="margin-top:12px"><label>Odkaz na poslanie<input id="recUrl" readonly></label></div>
@@ -2409,7 +2409,7 @@ function openRecommend(id) {
     const { from, note } = fields();
     if (!from) { msg.textContent = "Napíš svoje meno, aby vedela, od koho to je."; $("#recFrom", d).focus(); return; }
     const url = recLink(b, from, note);
-    const text = `${from} ti odporúča knihu „${b.title}“${b.authors.length ? ` (${b.authors.join(", ")})` : ""}. 📚${note ? `\n„${note}“` : ""}\nPridaj si ju do Záložky:`;
+    const text = `${from} ti odporúča knihu „${b.title}“${b.authors.length ? ` (${b.authors.join(", ")})` : ""}. 📚${note ? `\n„${note}“` : ""}\nPridaj si ju v appke Moja polička:`;
     if (navigator.share) {
       try { await navigator.share({ title: `Prečítaj si „${b.title}“`, text, url }); d.close(); toast("Odporúčanie odoslané."); return; }
       catch (err) { if (err && err.name === "AbortError") return; }
@@ -2435,7 +2435,7 @@ function openRecommend(id) {
         const name = picked ? picked.name : ($("#recToName", d).value || "").trim();
         d.close(); toast(`Odporúčanie poslané${name ? ` (${name})` : ""}.`); return;
       }
-      msg.textContent = data === "no_account" ? "Kamarátka s týmto e-mailom ešte nemá Záložku. Pošli jej radšej odkaz (tlačidlo nižšie)."
+      msg.textContent = data === "no_account" ? "Kamarátka s týmto e-mailom ešte nemá v Mojej poličke účet. Pošli jej radšej odkaz (tlačidlo nižšie)."
         : data === "self" ? "To si ty 🙂 Napíš e-mail kamarátky." : data === "too_many" ? "Dnes si poslala veľa odporúčaní. Skús zajtra." : "Nepodarilo sa poslať. Skús to znova.";
     } catch (err) {
       console.error(err);
@@ -2625,7 +2625,7 @@ function renderFriends() {
     ${friendsState === "missing" ? `<div class="card block"><h3>Priateľky ešte nie sú zapnuté</h3><p>V Supabase otvor SQL Editor, vlož celý súbor <b>priatelia.sql</b> a stlač Run. Stačí raz, potom obnov stránku.</p></div>` : `
     <form class="card add-friend" id="friendForm">
       <h2>Pridať kamarátku</h2>
-      <p class="muted">Napíš e-mail, ktorým sa prihlasuje do Záložky. Pošlem jej žiadosť a keď ju prijme, uvidíte navzájom, čo čítate.</p>
+      <p class="muted">Napíš e-mail, ktorým sa prihlasuje do Mojej poličky. Pošlem jej žiadosť a keď ju prijme, uvidíte navzájom, čo čítate.</p>
       <div class="search-row"><label for="friendEmail" class="sr">E-mail kamarátky</label><input id="friendEmail" type="email" autocomplete="off" inputmode="email" placeholder="kamaratka@gmail.com" required><button class="btn" id="friendSend">Poslať žiadosť</button></div>
       <p class="hint" id="friendMsg" role="status"></p>
       ${s.name ? "" : `<label style="margin-top:6px">Ako ťa majú vidieť priateľky?<input id="friendMyName" maxlength="40" autocomplete="given-name" placeholder="Tvoje meno (inak uvidia tvoj e-mail)"></label>`}
@@ -2664,7 +2664,7 @@ function renderFriends() {
       const texts = {
         ok: "Žiadosť poslaná. Keď ju kamarátka prijme, objaví sa v tvojich priateľkách.",
         accepted: "Aj ona ti poslala žiadosť, takže ste rovno priateľky!",
-        no_account: "S týmto e-mailom ešte nikto nemá Záložku. Pošli jej odkaz na appku, nech sa zaregistruje, a potom ju pridaj.",
+        no_account: "S týmto e-mailom ešte nikto nemá v Mojej poličke účet. Pošli jej odkaz na appku, nech sa zaregistruje, a potom ju pridaj.",
         self: "To si ty 🙂 Napíš e-mail kamarátky.", already_friends: "Už ste priateľky.", already_sent: "Žiadosť už si jej poslala, čaká na prijatie.",
         too_many: "Dnes si poslala veľa žiadostí. Skús zajtra.",
       };
@@ -3303,7 +3303,7 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa Záložky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
         <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
           <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
           <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
@@ -3352,7 +3352,7 @@ function openSettings() {
   $("#expBtn", d).onclick = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([json()], { type: "application/json" }));
-    a.download = `zalozka-zaloha-${today()}.json`; a.click();
+    a.download = `moja-policka-zaloha-${today()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   $("#copyBtn", d).onclick = async () => { try { await navigator.clipboard.writeText(json()); toast("Záloha skopírovaná."); } catch { toast("Kopírovanie nepovolené."); } };
@@ -3365,7 +3365,7 @@ function openSettings() {
       state.books = data.books; state.settings = { ...state.settings, ...(data.settings || {}) };
       save(); applyTheme(); render(); d.close();
       toast(`Obnovených ${nKnih(state.books.length)}.`, { label: "Späť", fn: () => { state = prev; save(); applyTheme(); render(); } });
-    } catch { toast("Tento súbor nie je záloha zo Záložky."); }
+    } catch { toast("Tento súbor nie je záloha z Mojej poličky."); }
   };
   if (!d.open) d.showModal();
 }
@@ -3457,7 +3457,7 @@ function openGoodreads() {
   gr = null;
   const d = $("#grDlg");
   paintGoodreads(`
-    <p>Prenesiem ti knihy, poličky, hodnotenia, recenzie aj dátumy dočítania. Knihy, ktoré už v Záložke máš, ostanú tak, ako sú.</p>
+    <p>Prenesiem ti knihy, poličky, hodnotenia, recenzie aj dátumy dočítania. Knihy, ktoré už v appke máš, ostanú tak, ako sú.</p>
     <ol class="gr-steps">
       <li><b>Otvor Goodreads v prehliadači</b> a prihlás sa. V ich mobilnej appke export nie je, najľahšie to pôjde na počítači.
         <a class="btn ghost small" href="${GR_URL}" target="_blank" rel="noopener">Otvoriť export na Goodreads</a></li>
@@ -3487,9 +3487,9 @@ function paintGoodreads(body) {
 }
 function previewGoodreads() {
   const d = $("#grDlg"), { list, dup, bad, total } = gr;
-  const skip = dup ? `<p class="muted">${nKnih(dup)} už v Záložke ${plural(dup, "je", "sú", "je")}, ${plural(dup, "tú preskočím", "tie preskočím", "tie preskočím")}.</p>` : "";
+  const skip = dup ? `<p class="muted">${nKnih(dup)} už v appke ${plural(dup, "je", "sú", "je")}, ${plural(dup, "tú preskočím", "tie preskočím", "tie preskočím")}.</p>` : "";
   if (!list.length) {
-    paintGoodreads(`<div class="empty"><h3>${total ? "Všetko už tu máš" : "V súbore nie sú žiadne knihy"}</h3><p>${total ? "Všetky knihy z tohto súboru už v Záložke sú." : "Skús export na Goodreads spustiť ešte raz."}</p><button class="btn" id="grBack">Vybrať iný súbor</button></div>`);
+    paintGoodreads(`<div class="empty"><h3>${total ? "Všetko už tu máš" : "V súbore nie sú žiadne knihy"}</h3><p>${total ? "Všetky knihy z tohto súboru už v appke sú." : "Skús export na Goodreads spustiť ešte raz."}</p><button class="btn" id="grBack">Vybrať iný súbor</button></div>`);
     $("#grBack", d).onclick = openGoodreads; $("#grTitle", d).focus();
     return;
   }
@@ -3500,7 +3500,7 @@ function previewGoodreads() {
     <div class="gr-shelves">${GR_SHELVES.map(([k, name]) => { const n = list.filter((b) => b.shelf === k).length; return n ? `<label class="switch"><span>${name}<br><small class="muted" style="font-weight:400">${nKnih(n)}</small></span><input type="checkbox" value="${k}" checked></label>` : ""; }).join("")}</div>
     ${rated || revs ? `<p class="hint">Spolu s knihami prídu aj hodnotenia (${rated}) a recenzie (${revs}).</p>` : ""}
     ${bad ? `<p class="hint">Riadky bez názvu knihy som vynechala (${bad}).</p>` : ""}
-    <p class="hint">Prečítané knihy sa započítajú do štatistík a odznakov za knihy. Kredity a dni v sérii za ne nie sú, tie sú len za čítanie v Záložke.</p>
+    <p class="hint">Prečítané knihy sa započítajú do štatistík a odznakov za knihy. Kredity a dni v sérii za ne nie sú, tie sú len za čítanie zapísané v appke.</p>
     <div class="row gr-acts"><button class="btn" id="grGo"></button><button class="btn ghost" id="grBack">Vybrať iný súbor</button></div>`);
   const picked = () => { const on = new Set($$(".gr-shelves input:checked", d).map((x) => x.value)); return list.filter((b) => on.has(b.shelf)); };
   const go = $("#grGo", d);
@@ -3589,7 +3589,7 @@ async function findCovers() {
   coversOn = false;
   save();
   const el = $("#grCovers");
-  if (el) el.textContent = broke ? "Obálky sa teraz nedajú dohľadať. Skúsim to znova, keď Záložku otvoríš nabudúce." : `Obálky sú dohľadané. Kde chýbajú, môžeš v detaile knihy pridať vlastnú fotku.`;
+  if (el) el.textContent = broke ? "Obálky sa teraz nedajú dohľadať. Skúsim to znova, keď appku otvoríš nabudúce." : `Obálky sú dohľadané. Kde chýbajú, môžeš v detaile knihy pridať vlastnú fotku.`;
   if (hits) refreshCovers();
 }
 // prekreslíme, až keď nič nie je otvorené, neťahá sa kniha a nikto nepíše
@@ -3635,7 +3635,7 @@ function openSuggest(id) {
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2>Opraviť údaje knihy</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <form class="sheet-body" id="sugForm">
-      <p class="muted" style="margin:0 0 12px">U teba sa zmena prejaví hneď. Do spoločnej databázy Záložky ju pošlem ako návrh, ostatným sa ukáže po schválení.</p>
+      <p class="muted" style="margin:0 0 12px">U teba sa zmena prejaví hneď. Do spoločnej databázy ju pošlem ako návrh, ostatným sa ukáže po schválení.</p>
       <div class="sug-edit">
         <div class="sug-cover">${coverHTML({ ...b, cover })}<button type="button" class="btn ghost small" id="sugCov">${CAM}Iná fotka</button></div>
         <div class="grid2" style="margin:0">
@@ -3740,7 +3740,7 @@ function renderAdmin() {
   const main = $("#main");
   if (!isAdmin) { main.innerHTML = `<section class="section"><h1>Návrhy kníh</h1><div class="empty"><h3>Sem má prístup len správkyňa databázy</h3></div></section>`; return; }
   main.innerHTML = `<section class="section admin">
-    <h1>Správa Záložky</h1>
+    <h1>Správa appky</h1>
     <p class="muted">${adminTab === "nahlasenia" ? "Texty, ktoré niekto nahlásil. Vidíš len nahlásený text, nie celý rozhovor." : adminTab === "zalohy" ? "Zálohy knižníc všetkých používateliek." : "Knihy a opravy, ktoré poslali používateľky. Ostatným sa zobrazia vo vyhľadávaní až po schválení. Pred schválením môžeš údaje opraviť."}</p>
     <div class="lang-filter" role="group" aria-label="Zobraziť">
       <button type="button" data-atab="navrhy" aria-pressed="${adminTab === "navrhy"}">Čakajú na schválenie <span>${adminSugs.length}</span></button>
@@ -3996,13 +3996,13 @@ function openDeleteAccount() {
       await removeMyFiles();
       const { data, error } = await sb.rpc("delete_my_account");
       if (error) throw error;
-      if (data !== "ok") { msg.textContent = data === "admin" ? "Účet správkyne sa odtiaľto zmazať nedá, Záložka by ostala bez správy." : "Účet sa nepodarilo zmazať. Skús to znova."; btn.disabled = false; return; }
+      if (data !== "ok") { msg.textContent = data === "admin" ? "Účet správkyne sa odtiaľto zmazať nedá, appka by ostala bez správy." : "Účet sa nepodarilo zmazať. Skús to znova."; btn.disabled = false; return; }
     } catch (err) { console.error(err); msg.textContent = "Účet sa nepodarilo zmazať. Skontroluj internet a skús to znova."; btn.disabled = false; return; }
     clearLocal(); store = LocalStore; state = defaults();
     clearInterval(chatPoll);
     try { await sb.auth.signOut({ scope: "local" }); } catch { /* účet už neexistuje */ }
     d.close(); document.body.classList.add("bare"); document.body.classList.remove("cloud"); applyTheme();
-    $("#main").innerHTML = `<div class="empty" style="margin-top:10vh"><h1>Účet je zmazaný</h1><p>Tvoje knihy a údaje sú preč. Ďakujeme, že si so Záložkou čítala.</p><button class="btn" id="byeBtn">Na úvod</button></div>`;
+    $("#main").innerHTML = `<div class="empty" style="margin-top:10vh"><h1>Účet je zmazaný</h1><p>Tvoje knihy a údaje sú preč. Ďakujeme, že si čítala s nami.</p><button class="btn" id="byeBtn">Na úvod</button></div>`;
     $("#byeBtn").onclick = () => { location.hash = ""; location.reload(); };
   };
 }
@@ -4109,7 +4109,7 @@ function bindAdminSafety(main) {
     m.innerHTML = `Obnoviť zo súboru ${esc(f.name)}? Doplnia sa len účty, ktoré teraz nemajú žiadne knihy, nič sa neprepíše. <button type="button" class="btn small" id="bkGo">Obnoviť</button>`;
     $("#bkGo").onclick = async () => {
       try { m.textContent = "Obnovujem…"; m.textContent = await restoreBackup(f, (t) => { m.textContent = t; }); }
-      catch (e) { console.error(e); m.textContent = e === "format" ? "Toto nie je záloha celej Záložky." : "Obnova sa prerušila. Môžeš ju spustiť znova, nič sa nezdvojí."; }
+      catch (e) { console.error(e); m.textContent = e === "format" ? "Toto nie je záloha celej appky." : "Obnova sa prerušila. Môžeš ju spustiť znova, nič sa nezdvojí."; }
       up.value = "";
     };
   };
@@ -4127,7 +4127,7 @@ async function downloadBackup(say) {
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "zalozka-vsetko", version: 1, made_at: new Date().toISOString(), ...shared.data, users })], { type: "application/json" }));
-  a.download = `zalozka-vsetky-kniznice-${today()}.json`; a.click();
+  a.download = `moja-policka-vsetky-kniznice-${today()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   const done = await sb.rpc("admin_backup_done"); if (done.error) throw done.error;
 }
@@ -4166,7 +4166,7 @@ function demoShelfHTML() {
         <div class="case-sec"><div class="books"><div class="deco-lights"></div>${items}</div></div>
       </div>
       <span class="demo-coin" aria-hidden="true"><span class="coin"></span>+24</span>
-      <figcaption class="sr">Ukážka knižnice v Záložke: tri knihy, rastlinka, zarážka a svietnik na drevenej poličke.</figcaption>
+      <figcaption class="sr">Ukážka knižnice v Mojej poličke: tri knihy, rastlinka, zarážka a svietnik na drevenej poličke.</figcaption>
     </figure>`;
 }
 
@@ -4212,7 +4212,7 @@ function renderAuth(mode = "welcome", note = "") {
         <div class="row" style="justify-content:space-between;margin-top:8px">
           ${mode === "login" ? `<button class="btn quiet small" data-auth="signup">Nemám účet</button><button class="btn quiet small" data-auth="reset">Zabudla som heslo</button>` : mode === "signup" ? `<button class="btn quiet small" data-auth="login">Už mám účet</button>` : `<button class="btn quiet small" data-auth="login">Späť na prihlásenie</button>`}
         </div>
-        <button class="btn quiet small auth-back" data-auth="welcome">← Čo je Záložka</button>
+        <button class="btn quiet small auth-back" data-auth="welcome">← Čo je Moja polička</button>
       </div>
     </section>`;
   $$("[data-auth]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.auth)));

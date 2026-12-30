@@ -1,4 +1,4 @@
--- Záložka: všetko, čo treba pred verejným spustením.
+-- Moja polička: všetko, čo treba pred verejným spustením.
 -- Zmazanie účtu, nahlasovanie a blokovanie, automatické zálohy.
 -- Najprv musia byť spustené: supabase.sql, odporucania.sql, statistiky.sql, priatelia.sql, chat.sql, databaza.sql, kredity.sql, navsteva.sql.
 -- Supabase → SQL Editor → New query → vlož celý tento text → Run. Stačí raz, bezpečné spustiť aj opakovane.
