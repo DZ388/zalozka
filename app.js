@@ -34,6 +34,11 @@ const GENRES = {
   mythology: { name: "Mytológia", sub: "Chrám pri mori a západ slnka" },
   youngadult: { name: "Young adult", sub: "Svetielka, polaroidy, mesto" },
   adventure: { name: "Dobrodružné", sub: "Kajuta, mapy a lampáš" },
+  chalet: { name: "Zimná chata", sub: "Krb a sneženie za oknom", place: true },
+  cafe: { name: "Kaviareň v daždi", sub: "Para zo šálky, kvapky na skle", place: true },
+  forest: { name: "Čarovný les", sub: "Machové police a svetlušky", place: true },
+  beach: { name: "Letná pláž", sub: "Vlny a biele drevo", place: true },
+  autumn: { name: "Jesenná záhrada", sub: "Padajúce lístie a deka", place: true },
 };
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -417,6 +422,11 @@ const TAGLINES = {
   mythology: "Bohovia majú svoje príbehy. Ktorý si vypočuješ dnes?",
   youngadult: "Ešte jedna kapitola a ideš spať. Sľubuješ?",
   adventure: "Mapa je rozprestretá, vietor fúka. Vyplávame?",
+  chalet: "Vonku sneží, v krbe praská. Ešte jednu kapitolu?",
+  cafe: "Káva je horúca a vonku leje. Netreba sa nikam ponáhľať.",
+  forest: "Svetlušky už svietia. Kam ťa dnes zavedie cestička?",
+  beach: "Vlny šumia, slnko hreje. Ideálny deň na knihu.",
+  autumn: "Zabaľ sa do deky, lístie padá. Ktorý príbeh otvoríš?",
 };
 
 function renderHome() {
@@ -1238,7 +1248,7 @@ function commitMove(id, zoneEl, fromZone) {
 const PENCIL = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-9.5a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6 2.8 2.8z" fill="currentColor"/></svg>';
 const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>';
 // drevo a farby skriniek (fotky dreva Poly Haven CC0; farebné = natreté bielené drevo)
-const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"], ["zamocke", "Zámocké drevo"], ["zelena", "Tmavozelená"], ["breza", "Svetlá breza"], ["lodne", "Lodné dosky"], ["kov", "Tmavý kov"], ["mramor", "Mramor"]];
+const WOODS = [["auto", "Podľa témy"], ["dub", "Dub"], ["orech", "Orech"], ["stare", "Staré drevo"], ["mahagon", "Mahagón"], ["spalene", "Opálené drevo"], ["biele", "Bielené drevo"], ["salvia", "Šalviová"], ["modra", "Tmavomodrá"], ["cierna", "Čierna"], ["ruzova", "Staroružová"], ["zamocke", "Zámocké drevo"], ["zelena", "Tmavozelená"], ["breza", "Svetlá breza"], ["lodne", "Lodné dosky"], ["kov", "Tmavý kov"], ["mramor", "Mramor"], ["zrub", "Zrubové drevo"], ["kaviaren", "Kaviarenské drevo"], ["machove", "Machové drevo"], ["naplavene", "Biele naplavené drevo"], ["medove", "Medové drevo"]];
 // dekorácie: fotorealistické rendery 3D skenov Poly Haven (CC0) v img/dekor/
 // n = názov, c = kategória, p = cena (platí cenník v databáze), h = výška voči knihe, a = pomer šírka/výška obrázka
 const DECOR = {
@@ -1282,8 +1292,13 @@ const DECOR = {
   "amfora": { n: "Grécka amfora", c: "Podľa žánru", p: 900, h: 1.0, a: 0.547, g: "mytológia" },
   "fotoaparat": { n: "Instantný foťák", c: "Podľa žánru", p: 800, h: 0.6, a: 1.133, g: "young adult" },
   "kompas": { n: "Mosadzný kompas", c: "Podľa žánru", p: 700, h: 0.62, a: 0.673, g: "dobrodružné" },
+  "kos-polienka": { n: "Kôš s polienkami", c: "Podľa prostredia", p: 900, h: 0.7, a: 1.2, g: "zimná chata" },
+  "moka": { n: "Moka kanvička", c: "Podľa prostredia", p: 800, h: 0.72, a: 0.85, fx: "steam", g: "kaviareň" },
+  "muchotravky": { n: "Muchotrávky na machu", c: "Podľa prostredia", p: 1000, h: 0.74, a: 1.267, g: "čarovný les" },
+  "majak": { n: "Drevený maják", c: "Podľa prostredia", p: 1100, h: 1.06, a: 0.543, g: "letná pláž" },
+  "deka": { n: "Deka a hrnček čaju", c: "Podľa prostredia", p: 900, h: 0.6, a: 1.533, g: "jesenná záhrada" },
 };
-const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Zvieratká", "Podľa žánru", "Ostatné"];
+const DECOR_CATS = ["Zarážky", "Sviečky", "Rastlinky", "Vázy", "Lampičky", "Svetielka", "Sošky", "Zvieratká", "Podľa žánru", "Podľa prostredia", "Ostatné"];
 const decorImg = (item) => `img/dekor/${item}.webp?v=1`;
 const caseList = () => (state.settings.cases ||= []);
 const caseById = (id) => caseList().find((c) => c.id === id);
@@ -1830,10 +1845,10 @@ function renderQuotes() {
 
 /* ---------- onboarding ---------- */
 function themeCards(current) {
-  return `<div class="themes" role="group" aria-label="Téma podľa žánru">${Object.entries(GENRES).map(([k, g]) => `
+  return [["Žánre", false], ["Prostredia", true]].map(([title, place]) => `<h4 class="themes-h">${title}</h4><div class="themes" role="group" aria-label="${title}">${Object.entries(GENRES).filter(([, g]) => !!g.place === place).map(([k, g]) => `
     <button type="button" class="theme-card" data-genre="${k}" aria-pressed="${k === current}">
       <span class="sw">${ZScenes.SWATCH[k]}</span><span class="nm">${g.name}<small>${g.sub}</small></span>
-    </button>`).join("")}</div>`;
+    </button>`).join("")}</div>`).join("");
 }
 function renderOnboarding() {
   $$(".tabs a").forEach((a) => a.removeAttribute("aria-current"));
@@ -1844,8 +1859,8 @@ function renderOnboarding() {
         <p class="muted">Tvoj čitateľský denník. Najprv si ho prispôsob, potom pridáš prvú knihu.</p>
         <form id="onb">
           <label>Ako ťa mám oslovovať?<input name="name" autocomplete="given-name" placeholder="Tvoje meno" value="${esc(state.settings.name)}"></label>
-          <h2 style="margin-top:22px;font-size:20px">Aký žáner máš najradšej?</h2>
-          <p class="muted" style="font-size:14px">Podľa neho sa zmení vzhľad appky. Kedykoľvek to zmeníš v nastaveniach.</p>
+          <h2 style="margin-top:22px;font-size:20px">Ktorý vzhľad sa ti páči?</h2>
+          <p class="muted" style="font-size:14px">Vyber si podľa žánru alebo prostredia. Kedykoľvek to zmeníš v nastaveniach.</p>
           ${themeCards(state.settings.genre)}
           <label style="margin-top:22px">Koľko kníh chceš tento rok prečítať?<input name="goal" type="number" min="1" max="500" inputmode="numeric" value="${state.settings.goal}"></label>
           <button class="btn" style="margin-top:20px;width:100%">Začať čítať</button>
@@ -3124,7 +3139,7 @@ function openSettings() {
   d.innerHTML = `
     <form method="dialog" class="sheet-head"><h2 id="setTitle">Nastavenia</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <div class="sheet-body">
-      <h3>Téma podľa žánru</h3>
+      <h3>Vzhľad appky</h3>
       ${themeCards(s.genre)}
       ${s.genre === "neutral" ? `<label style="margin-top:14px">Svetlý alebo tmavý režim<select id="modeSel">
         <option value="auto" ${s.mode === "auto" ? "selected" : ""}>Podľa zariadenia</option><option value="light" ${s.mode === "light" ? "selected" : ""}>Svetlý</option><option value="dark" ${s.mode === "dark" ? "selected" : ""}>Tmavý</option></select></label>` : ""}

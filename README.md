@@ -82,6 +82,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
 - `temy-dekoracie.sql` – 6 dekorácií k novým žánrovým témam (stačí spustiť raz)
+- `prostredia-dekoracie.sql` – 5 dekorácií k prostrediam: chata, kaviareň, les, pláž, jeseň (stačí spustiť raz)
 - `navsteva.sql` – databáza pre návštevy knižnice, odkazy a darčeky
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
