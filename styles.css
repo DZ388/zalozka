@@ -1325,3 +1325,4 @@ html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .d
 .gr-link{margin-top:12px}
 #grTitle:focus{outline:none}
 @media (max-width:560px){.gr-acts .btn{flex:1 1 100%}}
+.set-note{margin:0 0 14px;padding:12px 16px}

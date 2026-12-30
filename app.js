@@ -3332,7 +3332,7 @@ function openSettings() {
       </div>
       <div class="block card">
         <h3>Účet</h3>
-        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>${providers().includes("google") ? " (aj cez Google)" : ""}. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p><div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
+        ${cloud ? `<p>Prihlásená ako <b>${esc(user.email)}</b>${providers().includes("google") ? " (aj cez Google)" : ""}. Knihy sa ukladajú online, uvidíš ich na každom zariadení.</p>${backupNoteHTML()}<div class="row">${isAdmin ? `<a class="btn ghost" href="#navrhy" data-closeset>Správa appky${adminPending + adminOpenReports ? ` (${adminPending + adminOpenReports})` : ""}</a>` : ""}<button class="btn ghost" id="logoutBtn">Odhlásiť sa</button>${safetyOn ? `<button class="btn quiet" id="delAccBtn">Zmazať účet</button>` : ""}</div>${isAdmin ? `
         <div class="admin-credits"><h4>Testovacie kredity <small class="muted">(vidí len správkyňa)</small></h4>
           <div class="row"><button class="btn ghost" data-grant="1000">+1 000</button><button class="btn ghost" data-grant="5000">+5 000</button><button class="btn ghost" data-grant="20000">+20 000</button><button class="btn ghost" data-grant="-100000">Vynulovať</button></div>
           <p class="hint" id="grantMsg">${credits && !credits.missing ? `Teraz máš ${nKreditov(credits.balance || 0)}.` : ""}</p></div>` : ""}`
@@ -3361,7 +3361,7 @@ function openSettings() {
   $("#dpIn", d).onchange = (e) => { s.dailyPages = Math.min(300, Math.max(1, Math.round(+e.target.value || 10))); e.target.value = s.dailyPages; save(); render(); };
   $("#wgIn", d).onchange = (e) => { s.weekGoal = Math.min(7, Math.max(1, Math.round(+e.target.value || 5))); e.target.value = s.weekGoal; save(); render(); };
   $("#jkSw", d).onchange = (e) => { s.joker = e.target.checked; save(); render(); };
-  const cs = $("[data-closeset]", d); if (cs) cs.addEventListener("click", () => d.close());
+  $$("[data-closeset]", d).forEach((a) => a.addEventListener("click", () => { d.close(); if (route() === "navrhy") setTimeout(render); }));
   const lo = $("#logoutBtn", d); if (lo) lo.onclick = () => logout(lo);
   const da = $("#delAccBtn", d); if (da) da.onclick = openDeleteAccount;
   const ov = $("#oldVersBtn", d); if (ov) ov.onclick = () => loadOldVersions(d);
@@ -4081,9 +4081,14 @@ const adminNote = (tab, title, text) => `<section class="section"><a class="card
 function adminNotesHTML() {
   if (!isAdmin || !safetyOn) return "";
   const n = adminOpenReports;
-  return (n ? adminNote("nahlasenia", n === 1 ? "1 nahlásenie čaká na kontrolu" : n < 5 ? `${n} nahlásenia čakajú na kontrolu` : `${n} nahlásení čaká na kontrolu`, "Niekto nahlásil správu alebo odkaz.") : "")
-    + (backupInfo && daysAgo(backupInfo.nightly_at) > 2 ? adminNote("zalohy", "Nočné zálohy nebežia", "Pozri, čo s tým.") : "")
-    + (backupInfo && daysAgo(backupInfo.download_at) >= 7 ? adminNote("zalohy", "Čas stiahnuť zálohu", "Raz za týždeň si ulož kópiu knižníc mimo Supabase.") : "");
+  return (n ? adminNote("nahlasenia", n === 1 ? "1 nahlásenie čaká na kontrolu" : n < 5 ? `${n} nahlásenia čakajú na kontrolu` : `${n} nahlásení čaká na kontrolu`, "Niekto nahlásil správu alebo odkaz.") : "");
+}
+// pripomienky k zálohám patria do nastavení, nie na Domov
+function backupNoteHTML() {
+  if (!isAdmin || !safetyOn || !backupInfo) return "";
+  const note = (title, text) => `<a class="card admin-note set-note" href="#navrhy" data-admintab="zalohy" data-closeset><b>${title}</b><span class="muted">${text}</span></a>`;
+  return (backupInfo && daysAgo(backupInfo.nightly_at) > 2 ? note("Nočné zálohy nebežia", "Pozri, čo s tým.") : "")
+    + (backupInfo && daysAgo(backupInfo.download_at) >= 7 ? note("Čas stiahnuť zálohu", "Raz za týždeň si ulož kópiu knižníc mimo Supabase.") : "");
 }
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-admintab]"); if (a) adminTab = a.dataset.admintab; }, true);
 
