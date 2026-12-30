@@ -32,6 +32,9 @@ Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 - Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
 - Obálky Goodreads neposiela, appka ich dohľadá na pozadí. V Supabase netreba nič spúšťať.
 
+## Fotenie obálok
+V detaile knihy ťukni na **Odfotiť obálku** (pri ručnom pridaní sú tlačidlá pre obálku aj chrbát). Fotoaparát sa otvorí priamo v appke, dá sa vybrať aj hotová fotka. Uloží sa len orezaná obálka bez pozadia: appka okraje skúsi nájsť sama a štyrmi bodmi ich doladíš.
+
 ## Skutočné chrbty kníh z fotky
 V detaile knihy ťukni na **Odfotiť chrbát**, odfoť ho (alebo vyber fotku) a potiahni štyri body na jeho rohy. Appka fotku vyrovná a kniha stojí na poličke s ozajstným chrbtom. Tlačidlom **Zmeniť chrbát → Vrátiť pôvodný chrbát** sa dá kedykoľvek vrátiť nakreslený.
 Fotka sa ukladá zmenšená priamo ku knihám v tvojom účte, v Supabase netreba nič spúšťať.
@@ -84,6 +87,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
 - `temy-dekoracie.sql` – 6 dekorácií k novým žánrovým témam (stačí spustiť raz)
+- `prostredia-dekoracie.sql` – 5 dekorácií k prostrediam: chata, kaviareň, les, pláž, jeseň (stačí spustiť raz)
 - `navsteva.sql` – databáza pre návštevy knižnice, odkazy a darčeky
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
 - `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
