@@ -519,11 +519,17 @@ function tile(b) {
   </button>`;
 }
 
-/* ---------- skutočné chrbty kníh z fotky ----------
+/* ---------- fotenie obálok a chrbtov: fotoaparát v appke, orezanie bez pozadia ----------
    Fotka sa oreže podľa štyroch rohov (vyrovná sa aj sklon a perspektíva) a uloží ku knihe ako malý JPEG:
    b.spinePhoto = { src: "data:image/jpeg;base64,…", r: šírka / výška }. */
 const SPINE_H = 480;                 // výška uloženej fotky v bodoch (polica má na výšku najviac 166 px)
 const SPINE_R = [0.035, 0.6];        // rozumný pomer šírka / výška chrbta
+const CAM = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor"/></svg>';
+// čo sa fotí: povolený pomer šírka / výška, predvolený rámik a texty
+const SHOTS = {
+  spine: { R: SPINE_R, auto: [0.035, 0.26], def: 0.15, cam: "Odfoť chrbát", crop: "Orež chrbát", of: "chrbta", tip: "Zarovnaj chrbát do rámika a foť zblízka. Kniha môže stáť medzi ostatnými.", bad: "chrbát má byť na výšku", ok: "Postaviť na poličku", prev: "Na poličke" },
+  cover: { R: [0.4, 1.45], auto: [0.5, 1.15], def: 0.66, cam: "Odfoť obálku", crop: "Orež obálku", of: "obálky", tip: "Zarovnaj obálku do rámika. Pozadie potom odrežem.", bad: "obálka má byť celá vo výreze", ok: "Použiť obálku", prev: "Výsledok" },
+};
 const SPINE_SRC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 // overená fotka chrbta alebo null (záloha či cudzie dáta môžu obsahovať čokoľvek)
@@ -539,7 +545,7 @@ const spinePhotoHTML = (p) => `<span class="sb-body spine photo" style="--r:${p.
 function spineBlockHTML(b) {
   const p = spinePhoto(b);
   return `<div class="spine-block">${p ? `<span class="spine-thumb" style="--r:${p.r.toFixed(4)}"><img src="${p.src}" alt="Chrbát knihy z tvojej fotky"></span>` : ""}
-    <button type="button" class="btn ghost small" data-spine="${esc(b.id)}">${p ? "Zmeniť chrbát" : "Odfotiť chrbát"}</button></div>`;
+    <button type="button" class="btn ghost small" data-spine="${esc(b.id)}">${CAM}${p ? "Zmeniť chrbát" : "Odfotiť chrbát"}</button></div>`;
 }
 
 /* ---------- geometria ---------- */
@@ -559,13 +565,13 @@ function quadRatio(q) {
   return w / h;
 }
 // rohy musia tvoriť vypuklý štvoruholník v správnom poradí a dosť veľký na čitateľnú fotku
-function quadOk(q) {
+function quadOk(q, R = SPINE_R) {
   for (let i = 0; i < 4; i++) {
     const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
     if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) <= 0) return false;
   }
   const r = quadRatio(q);
-  return r >= SPINE_R[0] && r <= SPINE_R[1] && quadDist(q[0], q[3]) >= 60 && quadDist(q[0], q[1]) >= 6 && quadDist(q[3], q[2]) >= 6;
+  return r >= R[0] && r <= R[1] && quadDist(q[0], q[3]) >= 60 && quadDist(q[0], q[1]) >= 6 && quadDist(q[3], q[2]) >= 6;
 }
 // vyrovnaný výrez ako canvas vysoký h bodov
 function warpQuad(px, q, h) {
@@ -583,7 +589,7 @@ function warpQuad(px, q, h) {
   ctx.putImageData(out, 0, 0);
   return c;
 }
-function cutSpine(px, q) {
+function cutPhoto(px, q) {
   const big = warpQuad(px, q, SPINE_H * 2), c = document.createElement("canvas");
   c.height = SPINE_H; c.width = Math.max(4, Math.round(big.width / 2));
   const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(big, 0, 0, c.width, c.height);
@@ -612,57 +618,166 @@ function turnCanvas(c) {
   return t;
 }
 
-/* ---------- dialóg ---------- */
+// nájde na fotke knihu na inak zafarbenom pozadí; keď si nie je istá, vráti null a ostane predvolený rámik
+function findQuad(canvas, R) {
+  const k = 220 / Math.max(canvas.width, canvas.height), w = Math.round(canvas.width * k), h = Math.round(canvas.height * k), n = w * h;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(canvas, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  // farby pozadia = farby pri okraji fotky
+  const bg = []; let total = 0;
+  for (let i = 0; i < n; i++) {
+    const X = i % w, Y = (i / w) | 0;
+    if (X > 3 && X < w - 4 && Y > 3 && Y < h - 4) continue;
+    total++;
+    const p = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+    const g = bg.find((b) => Math.hypot(b.c[0] - p[0], b.c[1] - p[1], b.c[2] - p[2]) < 34);
+    if (g) { g.n++; for (let j = 0; j < 3; j++) g.c[j] += (p[j] - g.c[j]) / g.n; } else bg.push({ c: p, n: 1 });
+  }
+  const cols = bg.filter((b) => b.n > total * 0.03).map((b) => b.c);
+  const like = new Uint8Array(n);
+  for (let i = 0; i < n; i++) like[i] = cols.some((b) => Math.hypot(b[0] - d[i * 4], b[1] - d[i * 4 + 1], b[2] - d[i * 4 + 2]) < 42) ? 1 : 0;
+  // pozadie sa rozlieva od okraja, takže podobná farba uprostred obálky neprekáža
+  const out = new Uint8Array(n), st = [];
+  const flood = (i) => { if (!out[i] && like[i]) { out[i] = 1; st.push(i); } };
+  for (let X = 0; X < w; X++) { flood(X); flood((h - 1) * w + X); }
+  for (let Y = 0; Y < h; Y++) { flood(Y * w); flood(Y * w + w - 1); }
+  while (st.length) { const i = st.pop(), X = i % w; if (X) flood(i - 1); if (X < w - 1) flood(i + 1); if (i >= w) flood(i - w); if (i < n - w) flood(i + w); }
+  // dva kroky zúženia odstránia drobné šmuhy a tenké prepojenia
+  let m = out.map((v) => 1 - v);
+  const T = 2;
+  for (let t = 0; t < T; t++) { const e = new Uint8Array(n); for (let i = w; i < n - w; i++) { const X = i % w; if (X && X < w - 1) e[i] = m[i] & m[i - 1] & m[i + 1] & m[i - w] & m[i + w]; } m = e; }
+  let best = null;
+  const seen = new Uint8Array(n);
+  for (let s0 = 0; s0 < n; s0++) {
+    if (!m[s0] || seen[s0]) continue;
+    const list = [s0]; seen[s0] = 1;
+    for (let j = 0; j < list.length; j++) { const i = list[j]; for (const v of [i - 1, i + 1, i - w, i + w]) if (m[v] && !seen[v]) { seen[v] = 1; list.push(v); } }
+    if (!best || list.length > best.length) best = list;
+  }
+  if (!best || best.length < n * 0.04) return null;
+  const ext = [null, null, null, null], val = [1e9, -1e9, -1e9, 1e9];
+  best.forEach((i) => {
+    const X = i % w, Y = (i / w) | 0, a = X + Y, b = X - Y;
+    if (a < val[0]) { val[0] = a; ext[0] = [X, Y]; } if (b > val[1]) { val[1] = b; ext[1] = [X, Y]; }
+    if (a > val[2]) { val[2] = a; ext[2] = [X, Y]; } if (b < val[3]) { val[3] = b; ext[3] = [X, Y]; }
+  });
+  const area = Math.abs(ext.reduce((t, p, i) => { const q = ext[(i + 1) % 4]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  const fill = best.length / (area || 1);
+  if (fill < 0.9 || fill > 1.12) return null;
+  // späť o zúženie, mínus kúsok, aby na kraji neostal prúžok pozadia
+  const g = T - 0.6, sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const q = ext.map((p, i) => [Math.min(canvas.width, Math.max(0, (p[0] + 0.5 + sg[i][0] * g) / k)), Math.min(canvas.height, Math.max(0, (p[1] + 0.5 + sg[i][1] * g) / k))]);
+  return quadOk(q, R) ? q : null;
+}
+// predvolený rámik uprostred fotky W × H, rovnaký ako vidno vo fotoaparáte
+function guideQuad(W, H, def) {
+  const h = Math.min(H * 0.86, (W * 0.86) / def), w = h * def, x = (W - w) / 2, y = (H - h) / 2;
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+}
+
+/* ---------- dialóg: fotoaparát → orezanie ---------- */
+// o = { kind: "cover" | "spine", title, onSave({ src, r }), onDelete? }
 const CORNERS = ["Ľavý horný roh", "Pravý horný roh", "Pravý dolný roh", "Ľavý dolný roh"];
 const spineHead = (t) => `<form method="dialog" class="sheet-head"><h2 id="spineTitle">${t}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>`;
-const spinePickers = (cls) => `<label class="btn ${cls}">Odfotiť<input type="file" accept="image/*" capture="environment" class="sr" data-spine-file></label>
-  <label class="btn ghost ${cls}">Vybrať z fotiek<input type="file" accept="image/*" class="sr" data-spine-file></label>`;
+const pickBtn = (cls) => `<label class="btn ghost ${cls}">Vybrať z fotiek<input type="file" accept="image/*" class="sr" data-shot-file></label>`;
+let camStream = null, camRun = 0;
+function stopCam() { camRun++; if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } }
+$("#spineDlg").addEventListener("close", stopCam);
 
-function openSpine(id) {
-  const b = book(id); if (!b) return;
-  const d = $("#spineDlg"), has = !!spinePhoto(b);
-  d.innerHTML = `${spineHead("Chrbát knihy")}<div class="sheet-body">
-    <p>Odfoť chrbát knihy <b>${esc(b.title)}</b> a na poličke bude vyzerať presne ako doma.</p>
-    <ul class="spine-tips"><li>Foť zblízka, nech je chrbát skoro cez celú výšku fotky.</li><li>Kniha môže stáť medzi ostatnými, v ďalšom kroku ju orežeš.</li><li>Pri okne a bez blesku sa chrbát menej leskne.</li></ul>
-    <div class="row">${spinePickers("")}</div>
-    <p class="hint" role="alert" data-spine-err></p>
-    ${has ? `<div class="block"><button type="button" class="btn quiet small" data-spine-del>Vrátiť pôvodný chrbát</button></div>` : ""}</div>`;
-  bindSpineFiles(d, b);
+async function openPhoto(o) {
+  stopCam();
+  const d = $("#spineDlg"), k = SHOTS[o.kind], run = camRun;
+  d.innerHTML = `${spineHead(k.cam)}<div class="sheet-body">
+    <p class="spine-how" data-cam-tip>${o.title ? `<b>${esc(o.title)}</b>. ` : ""}${k.tip}</p>
+    <div class="cam-stage" data-cam hidden><video playsinline muted autoplay></video>
+      <svg aria-hidden="true" preserveAspectRatio="none"><path class="dim" fill-rule="evenodd"/><polygon class="edge"/></svg></div>
+    <p class="hint" role="status" data-cam-msg>Spúšťam fotoaparát…</p>
+    <div class="row cam-acts"><button type="button" class="btn" data-shoot hidden>${CAM}Odfotiť</button>
+      <label class="btn" data-native hidden>${CAM}Otvoriť fotoaparát<input type="file" accept="image/*" capture="environment" class="sr" data-shot-file></label>${pickBtn("")}</div>
+    <p class="hint warn" role="alert" data-spine-err></p>
+    ${o.onDelete ? `<div class="block"><button type="button" class="btn quiet small" data-spine-del>Vrátiť pôvodný chrbát</button></div>` : ""}</div>`;
+  bindShotFiles(d, o);
   const del = $("[data-spine-del]", d);
-  if (del) del.onclick = () => {
-    const old = b.spinePhoto; delete b.spinePhoto; save(); d.close(); refreshSpine(b);
-    if ($("#bookDlg").open) $("#bookDlg").close();
-    toast("Na poličke je zasa pôvodný chrbát.", { label: "Späť", fn: () => { b.spinePhoto = old; save(); render(); } });
-  };
+  if (del) del.onclick = () => { d.close(); o.onDelete(); };
   if (!d.open) d.showModal();
+  d.scrollTop = 0;
+  const msg = $("[data-cam-msg]", d), stage = $("[data-cam]", d), video = $("video", d), shoot = $("[data-shoot]", d);
+  const fallback = (text) => { stage.hidden = shoot.hidden = true; msg.hidden = false; msg.textContent = text; $("[data-native]", d).hidden = false; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fallback("Tento prehliadač nepustí fotoaparát priamo do appky. Otvor fotoaparát telefónu alebo vyber hotovú fotku.");
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    // dialóg sa medzitým zavrel alebo prešiel na orezanie
+    if (run !== camRun || !d.open) { st.getTracks().forEach((t) => t.stop()); return; }
+    camStream = st; video.srcObject = st;
+    const frame = () => {
+      const W = video.videoWidth, H = video.videoHeight; if (!W) return;
+      stage.style.setProperty("--ar", W / H);
+      const svg = $("svg", stage), pts = guideQuad(W, H, k.def).map((p) => p.map((v) => v.toFixed(1)).join(","));
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      $(".edge", svg).setAttribute("points", pts.join(" "));
+      $(".dim", svg).setAttribute("d", `M0 0H${W}V${H}H0ZM${pts.join("L")}Z`);
+    };
+    video.onloadedmetadata = video.onresize = frame;
+    await video.play();
+    if (run !== camRun) return;
+    frame(); stage.hidden = false; msg.hidden = true; shoot.hidden = false; shoot.focus({ preventScroll: true });
+    shoot.onclick = () => {
+      const W = video.videoWidth, H = video.videoHeight; if (!W) return;
+      const z = Math.min(1, 1600 / Math.max(W, H)), c = document.createElement("canvas");
+      c.width = Math.round(W * z); c.height = Math.round(H * z);
+      c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+      stopCam(); cropPhoto(o, c);
+    };
+  } catch (e) {
+    if (run !== camRun) return;
+    stopCam();
+    console.warn(e);
+    fallback(e && e.name === "NotAllowedError" ? "Fotoaparát nie je povolený. Povoľ ho v prehliadači, otvor fotoaparát telefónu alebo vyber hotovú fotku." : "Fotoaparát sa nepodarilo spustiť. Otvor fotoaparát telefónu alebo vyber hotovú fotku.");
+  }
 }
-function bindSpineFiles(d, b) {
-  $$("[data-spine-file]", d).forEach((inp) => (inp.onchange = async () => {
+function bindShotFiles(d, o) {
+  $$("[data-shot-file]", d).forEach((inp) => (inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    try { const c = await photoCanvas(f); if (d.open) cropSpine(b, c); }
-    catch { const e = $("[data-spine-err]", d); e.textContent = "Túto fotku sa nepodarilo otvoriť. Skús ju odfotiť znova alebo vyber fotku JPG."; inp.value = ""; }
+    try { const c = await photoCanvas(f); if (d.open) { stopCam(); cropPhoto(o, c); } }
+    catch { $("[data-spine-err]", d).textContent = "Túto fotku sa nepodarilo otvoriť. Skús ju odfotiť znova alebo vyber fotku JPG."; inp.value = ""; }
   }));
 }
-function refreshSpine(b) {
-  render();
-  if ($("#bookDlg").open && openId === b.id) openBook(b.id);
+function openSpine(id) {
+  const b = book(id); if (!b) return;
+  openPhoto({ kind: "spine", title: b.title,
+    onSave: (p) => { const old = b.spinePhoto; b.spinePhoto = p; save(); showSpine(b, old); },
+    onDelete: spinePhoto(b) && (() => {
+      const old = b.spinePhoto; delete b.spinePhoto; save();
+      if ($("#bookDlg").open) $("#bookDlg").close();
+      render();
+      toast("Na poličke je zasa pôvodný chrbát.", { label: "Späť", fn: () => { b.spinePhoto = old; save(); render(); } });
+    }) });
+}
+function openCoverPhoto(id) {
+  const b = book(id); if (!b) return;
+  openPhoto({ kind: "cover", title: b.title, onSave: (p) => {
+    b.cover = p.src; save(); openBook(b.id); render();
+    toast("Obálka uložená.", canSuggest() ? { label: "Poslať do databázy", fn: () => openSuggest(b.id) } : undefined);
+  } });
 }
 
-function cropSpine(b, canvas) {
-  const d = $("#spineDlg");
-  d.innerHTML = `${spineHead("Orež chrbát")}<div class="sheet-body">
-    <p class="spine-how">Potiahni štyri body na rohy chrbta. Ťahaním vnútri posunieš celý výrez.</p>
-    <div class="spine-work">
+function cropPhoto(o, canvas) {
+  const d = $("#spineDlg"), k = SHOTS[o.kind];
+  d.innerHTML = `${spineHead(k.crop)}<div class="sheet-body">
+    <p class="spine-how"><span data-found></span>Potiahni štyri body na rohy ${k.of}. Ťahaním vnútri posunieš celý výrez.</p>
+    <div class="spine-work is-${o.kind}">
       <div class="spine-stage"><canvas data-photo></canvas>
         <svg aria-hidden="true" preserveAspectRatio="none"><path class="dim" fill-rule="evenodd"/><polygon class="edge"/></svg>
         ${CORNERS.map((n, i) => `<button type="button" class="spine-dot c${i}" data-dot="${i}" aria-label="${n}, posúvaj šípkami"></button>`).join("")}
         <canvas class="spine-loupe" width="240" height="240" hidden aria-hidden="true"></canvas></div>
-      <figure class="spine-prev"><canvas data-prev></canvas><figcaption>Na poličke</figcaption></figure>
+      <figure class="spine-prev"><canvas data-prev></canvas><figcaption>${k.prev}</figcaption></figure>
     </div>
     <p class="hint warn" role="alert" data-spine-err></p>
-    <div class="row spine-acts"><button type="button" class="btn" data-spine-ok>Postaviť na poličku</button><button type="button" class="btn ghost" data-spine-turn>Otočiť fotku</button></div>
-    <div class="row spine-again"><span class="muted">Iná fotka:</span>${spinePickers("quiet small")}</div></div>`;
-  bindSpineFiles(d, b);
+    <div class="row spine-acts"><button type="button" class="btn" data-spine-ok>${k.ok}</button><button type="button" class="btn ghost" data-spine-turn>Otočiť fotku</button></div>
+    <div class="row spine-again"><button type="button" class="btn quiet small" data-again>${CAM}Odfotiť znova</button>${pickBtn("quiet small")}</div></div>`;
+  bindShotFiles(d, o);
+  $("[data-again]", d).onclick = () => openPhoto(o);
   const stage = $(".spine-stage", d), view = $("[data-photo]", d), svg = $("svg", stage), loupe = $(".spine-loupe", d), prev = $("[data-prev]", d);
   const dots = $$("[data-dot]", d), err = $("[data-spine-err]", d), ok = $("[data-spine-ok]", d);
   let W, H, px, q, raf = 0;
@@ -673,8 +788,9 @@ function cropSpine(b, canvas) {
     view.width = W; view.height = H; view.getContext("2d").drawImage(c, 0, 0);
     stage.style.setProperty("--ar", W / H);
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const h = H * 0.84, w = Math.min(W * 0.5, h * 0.15), x = (W - w) / 2, y = (H - h) / 2;
-    q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+    const found = findQuad(c, k.auto);
+    q = found || guideQuad(W, H, k.def);
+    $("[data-found]", d).textContent = found ? "Okraje som našla sama, skontroluj ich. " : "";
     paint();
   };
   const paint = () => {
@@ -682,9 +798,9 @@ function cropSpine(b, canvas) {
     $(".edge", svg).setAttribute("points", pts.join(" "));
     $(".dim", svg).setAttribute("d", `M0 0H${W}V${H}H0ZM${pts.join("L")}Z`);
     dots.forEach((el, i) => { el.style.left = (q[i][0] / W) * 100 + "%"; el.style.top = (q[i][1] / H) * 100 + "%"; });
-    const good = quadOk(q);
+    const good = quadOk(q, k.R);
     ok.disabled = !good;
-    err.textContent = good ? "" : "Takto výrez nevyjde. Daj každý bod na svoj roh chrbta, chrbát má byť na výšku.";
+    err.textContent = good ? "" : `Takto výrez nevyjde. Daj každý bod na svoj roh ${k.of}, ${k.bad}.`;
     cancelAnimationFrame(raf);
     if (good) raf = requestAnimationFrame(() => {
       const c = warpQuad(px, q, 332); prev.width = c.width; prev.height = c.height; prev.getContext("2d").drawImage(c, 0, 0);
@@ -692,11 +808,11 @@ function cropSpine(b, canvas) {
   };
   const zoom = (i) => {
     loupe.hidden = i < 0; if (i < 0) return;
-    const r = stage.getBoundingClientRect(), half = (W / r.width) * 22, x = loupe.getContext("2d"), [cx, cy] = q[i], k = 120 / half;
+    const r = stage.getBoundingClientRect(), half = (W / r.width) * 22, x = loupe.getContext("2d"), [cx, cy] = q[i], z = 120 / half;
     x.fillStyle = "#111"; x.fillRect(0, 0, 240, 240);
-    x.drawImage(canvas, (0 - cx) * k + 120, (0 - cy) * k + 120, W * k, H * k);
+    x.drawImage(canvas, (0 - cx) * z + 120, (0 - cy) * z + 120, W * z, H * z);
     x.lineWidth = 3; x.strokeStyle = "#ffd54a"; x.beginPath();
-    q.forEach((p, n) => x[n ? "lineTo" : "moveTo"]((p[0] - cx) * k + 120, (p[1] - cy) * k + 120)); x.closePath(); x.stroke();
+    q.forEach((p, n) => x[n ? "lineTo" : "moveTo"]((p[0] - cx) * z + 120, (p[1] - cy) * z + 120)); x.closePath(); x.stroke();
     // lupa je vždy na opačnej strane ako prst
     loupe.classList.toggle("right", cx < W / 2);
     loupe.classList.toggle("low", cy < H / 2);
@@ -742,10 +858,9 @@ function cropSpine(b, canvas) {
   });
   $("[data-spine-turn]", d).onclick = () => setPhoto(turnCanvas(canvas));
   ok.onclick = () => {
-    if (!quadOk(q)) return;
-    const old = b.spinePhoto;
-    b.spinePhoto = cutSpine(px, q); save(); d.close();
-    showSpine(b, old);
+    if (!quadOk(q, k.R)) return;
+    const p = cutPhoto(px, q);
+    d.close(); o.onSave(p);
   };
   setPhoto(canvas);
   d.scrollTop = 0;
@@ -1829,19 +1944,16 @@ async function runSearch(q) {
 }
 $("#q").addEventListener("input", (e) => { clearTimeout(searchT); searchT = setTimeout(() => runSearch(e.target.value), 380); });
 $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(searchT); runSearch(e.target.value); } });
-// shrink a photo to a small JPEG data URL (so it fits in the saved data)
-function shrinkImage(file, maxW = 320) {
-  return new Promise((res, rej) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, maxW / img.naturalWidth), c = document.createElement("canvas");
-      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", .78));
-    };
-    img.onerror = rej; img.src = url;
-  });
+// fotky k ručne pridávanej knihe (už orezané)
+let manualShots = {};
+function paintManualShots() {
+  const { cover, spine } = manualShots;
+  $("#manualForm .manual-shots").innerHTML = `<legend>Fotky knihy (nepovinné)</legend>
+    <span class="shot">${cover ? `<img class="shot-cover" src="${cover.src}" alt="Odfotená obálka">` : ""}<button type="button" class="btn ghost small" data-mshot="cover">${CAM}${cover ? "Zmeniť obálku" : "Odfotiť obálku"}</button></span>
+    <span class="shot">${spine ? `<img class="shot-spine" src="${spine.src}" alt="Odfotený chrbát">` : ""}<button type="button" class="btn ghost small" data-mshot="spine">${CAM}${spine ? "Zmeniť chrbát" : "Odfotiť chrbát"}</button></span>`;
+  $$("[data-mshot]").forEach((x) => (x.onclick = () => openPhoto({ kind: x.dataset.mshot, title: $("#manualForm [name=title]").value.trim(), onSave: (p) => { manualShots[x.dataset.mshot] = p; paintManualShots(); } })));
 }
+paintManualShots();
 $("#manualForm").addEventListener("change", (e) => {
   if (e.target.name !== "shelf") return;
   const end = $("#manualForm .manual-end");
@@ -1851,13 +1963,13 @@ $("#manualForm").addEventListener("change", (e) => {
 $("#manualForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const file = f.get("cover");
-  let cover = "";
-  if (file && file.size) { try { cover = await shrinkImage(file); } catch { toast("Fotku obálky sa nepodarilo načítať."); } }
+  const { cover: shotCover, spine: shotSpine } = manualShots, cover = shotCover ? shotCover.src : "";
   const shelf = ["want", "reading", "read"].includes(f.get("shelf")) ? f.get("shelf") : "reading";
   const share = canSuggest() && f.get("share") === "on";
   const nb = addBook({ title: String(f.get("title")).trim(), authors: String(f.get("author") || "").split(",").map((s) => s.trim()).filter(Boolean), pages: +f.get("pages") || 0, isbn: cleanIsbn(f.get("isbn")), cover, lang: "sk", src: "manual" }, shelf, shelf === "read" ? String(f.get("endDate") || "") : "",
     share ? " Návrh do spoločnej databázy čaká na schválenie." : "");
+  if (nb && shotSpine) { nb.spinePhoto = shotSpine; save(); render(); }
+  if (nb) { manualShots = {}; paintManualShots(); }
   if (nb && share) sendSuggestion(nb, { kind: "new" }).then((r) => { if (r !== "ok" && r !== "updated") toast(suggestError(r)); });
   e.target.reset();
   $("#manualForm .manual-end").hidden = true;
@@ -1967,7 +2079,7 @@ function detailHTML(b) {
   <form method="dialog" class="sheet-head"><h2 id="bookTitle" class="sr">${esc(b.title)}</h2><span class="muted" style="font-weight:600">${SHELVES[b.shelf]}</span><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
   <div class="sheet-body">
     <div class="detail">
-      <div class="cover-col">${coverHTML(b)}<label class="btn ghost small" style="margin-top:10px;width:100%">${b.cover ? "Zmeniť obálku" : "Pridať fotku obálky"}<input type="file" accept="image/*" id="coverIn" class="sr"></label>${spineBlockHTML(b)}<div class="meta">
+      <div class="cover-col">${coverHTML(b)}<button type="button" class="btn ghost small" style="margin-top:10px;width:100%" data-covershot="${esc(b.id)}">${CAM}${b.cover ? "Zmeniť obálku" : "Odfotiť obálku"}</button>${spineBlockHTML(b)}<div class="meta">
         ${b.pages ? `<span class="chip">${nStran(b.pages)}</span>` : ""}${b.year ? `<span class="chip">${esc(b.year)}</span>` : ""}${b.isbn ? `<span class="chip">ISBN ${esc(b.isbn)}</span>` : ""}
       </div></div>
       <div>
@@ -2042,13 +2154,6 @@ function bindDetail(b) {
   e.onchange = () => { if (checkDates()) { b.endDate = e.value; save(); render(); } };
   const pg = $("#dPages", d);
   if (pg) pg.onchange = () => { b.pages = Math.max(0, +pg.value || 0); save(); openBook(b.id); render(); };
-  $("#coverIn", d).onchange = async (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    try {
-      b.cover = await shrinkImage(f); save(); openBook(b.id); render();
-      toast("Obálka uložená.", canSuggest() ? { label: "Poslať do databázy", fn: () => openSuggest(b.id) } : undefined);
-    } catch { toast("Fotku sa nepodarilo načítať."); }
-  };
   const stars = $$("[data-rate]", d);
   const setRate = (n) => {
     b.rating = b.rating === n ? 0 : n; save();
@@ -3149,7 +3254,7 @@ function openSuggest(id) {
     <form class="sheet-body" id="sugForm">
       <p class="muted" style="margin:0 0 12px">U teba sa zmena prejaví hneď. Do spoločnej databázy Záložky ju pošlem ako návrh, ostatným sa ukáže po schválení.</p>
       <div class="sug-edit">
-        <div class="sug-cover">${coverHTML({ ...b, cover })}<label class="btn ghost small">Iná fotka<input type="file" accept="image/*" id="sugCov" class="sr"></label></div>
+        <div class="sug-cover">${coverHTML({ ...b, cover })}<button type="button" class="btn ghost small" id="sugCov">${CAM}Iná fotka</button></div>
         <div class="grid2" style="margin:0">
           <label style="grid-column:1/-1">Názov<input name="title" required maxlength="300" value="${esc(b.title)}"></label>
           <label style="grid-column:1/-1">Autor (viacerí oddelení čiarkou)<input name="authors" value="${esc((b.authors || []).join(", "))}"></label>
@@ -3162,10 +3267,7 @@ function openSuggest(id) {
       <p class="hint warn" id="sugErr" role="alert"></p>
       <button class="btn" style="width:100%;margin-top:6px">Uložiť a poslať na schválenie</button>
     </form>`;
-  $("#sugCov", d).onchange = async (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    try { cover = await shrinkImage(f); $(".sug-cover .cover", d).outerHTML = coverHTML({ ...b, cover }); } catch { toast("Fotku sa nepodarilo načítať."); }
-  };
+  $("#sugCov", d).onclick = () => openPhoto({ kind: "cover", title: b.title, onSave: (p) => { cover = p.src; $(".sug-cover .cover", d).outerHTML = coverHTML({ ...b, cover }); } });
   $("#sugForm", d).onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target), btn = $("button.btn", e.target);
@@ -3228,7 +3330,7 @@ function sugCard(s) {
     <form class="sug-edit">
       <div class="sug-cover"><div class="sug-img" data-cov>${coverHTML({ title: s.title, authors: s.authors, cover: s.cover_url })}</div>
         <label class="switch sug-use" ${s.cover_path || s.cover_url ? "" : "hidden"}><span>Použiť túto obálku</span><input type="checkbox" name="useCover" checked></label>
-        <label class="btn ghost small">Iná fotka<input type="file" accept="image/*" name="own" class="sr"></label></div>
+        <button type="button" class="btn ghost small" data-own>${CAM}Iná fotka</button></div>
       <div>${bookFields(s, cur)}
         <div class="row" style="margin-top:12px"><button class="btn" data-approve>Schváliť</button><button type="button" class="btn ghost" data-reject>Zamietnuť</button></div>
         <p class="hint warn" data-err role="alert"></p></div>
@@ -3238,7 +3340,7 @@ function sugCard(s) {
 function catRow(b) {
   return `<article class="card sug" data-cat="${b.id}"><form class="sug-edit">
     <div class="sug-cover"><div class="sug-img" data-cov>${coverHTML({ title: b.title, authors: b.authors, cover: b.cover_url })}</div>
-      <label class="btn ghost small">Iná fotka<input type="file" accept="image/*" name="own" class="sr"></label>
+      <button type="button" class="btn ghost small" data-own>${CAM}Iná fotka</button>
       ${b.cover_url ? `<label class="switch sug-use"><span>Bez obálky</span><input type="checkbox" name="noCover"></label>` : ""}</div>
     <div>${bookFields(b)}
       <div class="row" style="margin-top:12px"><button class="btn" data-catsave>Uložiť zmeny</button><button type="button" class="btn danger small" data-catdel>Zmazať z databázy</button></div>
@@ -3283,10 +3385,10 @@ function renderAdmin() {
 function bindAdminForm(form) {
   const card = form.closest("[data-sug], [data-cat]");
   let own = null;
-  $("[name=own]", form).onchange = async (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    try { own = await shrinkImage(f, 400); $("[data-cov]", form).innerHTML = coverHTML({ title: "", cover: own }); const u = $("[name=useCover]", form); if (u) { u.checked = true; u.closest("label").hidden = false; } } catch { toast("Fotku sa nepodarilo načítať."); }
-  };
+  $("[data-own]", form).onclick = () => openPhoto({ kind: "cover", onSave: (p) => {
+    own = p.src; $("[data-cov]", form).innerHTML = coverHTML({ title: "", cover: own });
+    const u = $("[name=useCover]", form); if (u) { u.checked = true; u.closest("label").hidden = false; }
+  } });
   const err = $("[data-err]", form);
   const busy = (on) => $$("button", form).forEach((x) => (x.disabled = on));
   if (card.dataset.sug) {
@@ -3463,6 +3565,7 @@ document.addEventListener("click", async (e) => {
   else if (ds.recommend) openRecommend(ds.recommend);
   else if (ds.suggest) openSuggest(ds.suggest);
   else if (ds.spine) openSpine(ds.spine);
+  else if (ds.covershot) openCoverPhoto(ds.covershot);
   else if (ds.inboxAdd) answerInbox(ds.inboxAdd, true);
   else if (ds.inboxNo) answerInbox(ds.inboxNo, false);
   else if (ds.freqYes) answerFriend(ds.freqYes, true);

@@ -67,7 +67,7 @@
         <label>Autor<input name="author"></label>
         <label>Počet strán<input name="pages" type="number" min="1" inputmode="numeric"></label>
         <label>ISBN<input name="isbn" inputmode="numeric"></label>
-        <label>Fotka obálky (nepovinné)<input name="cover" type="file" accept="image/*"></label>
+        <fieldset class="manual-shelf manual-shots"></fieldset>
         <fieldset class="manual-shelf">
           <legend>Kam ju dáme?</legend>
           <label><input type="radio" name="shelf" value="reading" checked> Začínam čítať</label>
@@ -98,7 +98,7 @@
 <!-- Book detail dialog -->
 <dialog id="bookDlg" class="sheet wide" aria-labelledby="bookTitle"></dialog>
 
-<!-- Spine photo: take and crop -->
+<!-- Cover / spine photo: camera and crop -->
 <dialog id="spineDlg" class="sheet" aria-labelledby="spineTitle"></dialog>
 
 <!-- Settings dialog -->
