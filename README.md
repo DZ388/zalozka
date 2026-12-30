@@ -27,6 +27,10 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Skutočné chrbty kníh z fotky
+V detaile knihy ťukni na **Odfotiť chrbát**, odfoť ho (alebo vyber fotku) a potiahni štyri body na jeho rohy. Appka fotku vyrovná a kniha stojí na poličke s ozajstným chrbtom. Tlačidlom **Zmeniť chrbát → Vrátiť pôvodný chrbát** sa dá kedykoľvek vrátiť nakreslený.
+Fotka sa ukladá zmenšená priamo ku knihám v tvojom účte, v Supabase netreba nič spúšťať.
+
 ## Odporučiť knihu kamarátke
 V detaile knihy ťukni na **Odporučiť kamarátke**.
 - **Priamo v appke** (ty aj kamarátka ste prihlásené): vyber kamarátku alebo napíš jej e-mail, ktorým sa prihlasuje. Kniha sa jej ukáže na úvode v časti „Odporúčania pre teba“. Appka si kamarátku zapamätá, nabudúce ju len ťukneš.
