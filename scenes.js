@@ -133,7 +133,7 @@
         s.appendChild(el("rain soft", `left:${rnd(-10, 110)}%;height:${rnd(30, 70)}px;opacity:${rnd(.08, .2)};animation-duration:${rnd(.6, 1)}s;animation-delay:-${rnd(0, 1)}s`));
       for (let i = 0; i < (small ? 1 : 2); i++)
         s.appendChild(el("apparition", `left:${rnd(10, 80)}%;top:${rnd(30, 55)}%;--dx:${rnd(-160, 160)}px;animation-duration:${rnd(18, 26)}s;animation-delay:-${rnd(0, 20)}s`));
-      s.appendChild(el("tape real", "", "<span>" + "MIESTO ČINU · NEVSTUPOVAŤ · ".repeat(10) + "</span>"));
+      s.appendChild(el("tape real", "", "<span>" + "MIESTO ČINU · NEVSTUPOVAŤ · ".repeat(24) + "</span>"));
       s.appendChild(el("lightning"));
     }
 
