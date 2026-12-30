@@ -79,7 +79,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 
 ## Pred verejným spustením: súkromie, bezpečie a zálohy
 - Raz treba zapnúť v Supabase (až po všetkých ostatných súboroch): **SQL Editor → New query →** vlož celý obsah súboru `spustenie.sql` **→ Run**.
-- **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
+- **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom (pri účte cez Google slovom ZMAZAŤ) a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
 - **Nahlasovanie:** v chate, pri odkazoch v knižnici a pri odporúčaniach. Správkyňa vidí nahlásený text v **Nastavenia → Správa appky → Nahlásenia** a rozhodne, či ostane, zmaže sa, alebo sa autorke pozastaví písanie.
 - **Blokovanie:** zablokovaná sa odoberie z priateliek a jej ďalšie žiadosti a odporúčania sa potichu zahodia.
 - **Nočné zálohy:** databáza si odkladá zmenené knižnice (posledné 2 verzie a jednu z každého týždňa, najviac 3 týždne). Každá si staršiu verziu vráti v **Nastavenia → Záloha**.
