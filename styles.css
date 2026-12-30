@@ -532,10 +532,10 @@ html[data-genre=romance] .mist{display:none}
 @keyframes boo{0%{opacity:0;transform:scale(.6)}30%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
 .lightning{position:absolute;inset:0;background:rgba(210,225,255,.9);opacity:0;animation:bolt 13s steps(1) infinite}
 @keyframes bolt{0%,100%{opacity:0}88%{opacity:.35}88.6%{opacity:0}89.4%{opacity:.22}90%{opacity:0}}
-.tape.real{position:absolute;left:-10vw;bottom:9vh;width:80vw;height:30px;background:linear-gradient(180deg,#f7cf1d,#e2b400);color:#111;font:700 14px/30px "Inter",sans-serif;letter-spacing:.14em;white-space:nowrap;overflow:hidden;transform:rotate(-6deg);box-shadow:0 6px 16px rgba(0,0,0,.6);opacity:.8}
+.tape.real{position:absolute;left:-10vw;bottom:calc(5vh + 3.5vw);width:120vw;height:30px;background:linear-gradient(180deg,#f7cf1d,#e2b400);color:#111;font:700 14px/30px "Inter",sans-serif;letter-spacing:.14em;white-space:nowrap;overflow:hidden;transform:rotate(-4deg);box-shadow:0 6px 16px rgba(0,0,0,.6);opacity:.8}
 .tape.real span{display:inline-block;animation:tapeMove 40s linear infinite}
 @keyframes tapeMove{to{transform:translateX(-50%)}}
-@media (max-width:600px){.tape.real{width:130vw;bottom:12vh}}
+@media (max-width:600px){.tape.real{bottom:12vh}}
 
 .sunbeam{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,236,190,.22) 42%,transparent 56%);animation:beam 16s ease-in-out infinite alternate}
 @keyframes beam{to{opacity:.4;transform:translateX(4%)}}

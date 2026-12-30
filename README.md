@@ -51,27 +51,27 @@ V Knižnici ťukni na **Zdieľať poličku**, v Štatistikách na **Zdieľať ro
 - Na mobile sa obrázok pošle tlačidlom **Zdieľať** priamo do Instagramu či WhatsAppu, na počítači sa uloží.
 - Kreslí sa v prehliadači (`share.js`), v Supabase netreba nič spúšťať. Obálky z Google Books a obalkyknih.cz idú cez verejný prevodník obrázkov wsrv.nl, lebo ich servery inak nedovolia obálku do obrázka vložiť. Prevodník dostane len adresu obálky. Keď nefunguje, kniha má nakreslenú obálku s názvom.
 
-## Odporučiť knihu kamarátke
-V detaile knihy ťukni na **Odporučiť kamarátke**.
-- **Priamo v appke** (ty aj kamarátka ste prihlásené): vyber kamarátku alebo napíš jej e-mail, ktorým sa prihlasuje. Kniha sa jej ukáže na úvode v časti „Odporúčania pre teba“. Appka si kamarátku zapamätá, nabudúce ju len ťukneš.
+## Odporučiť knihu
+V detaile knihy ťukni na **Odporučiť knihu**.
+- **Priamo v appke** (obaja máte účet): vyber niekoho z priateľov alebo napíš jeho prihlasovací e-mail. Kniha sa ukáže na úvode v časti „Odporúčania pre teba“. Appka si e-mail zapamätá, nabudúce stačí ťuknúť.
   Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `odporucania.sql` **→ Run**.
-- **Odkazom** (kamarátka appku ešte nemá): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
+- **Odkazom** (ak druhá strana ešte nemá účet): pošleš odkaz cez WhatsApp, Messenger či SMS. Vlastná fotka obálky sa do odkazu nezmestí.
 
-## Priateľky
-V hornom menu (v mobile dole) je **Priateľky**. Napíš e-mail, ktorým sa kamarátka prihlasuje, a appka jej pošle žiadosť. Žiadosť uvidí na úvode a v časti Priateľky, kde ju prijme alebo odmietne.
-- Priateľky navzájom vidia rozčítané a prečítané knihy s hodnotením a pár čísel. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné. Zdieľanie sa dá vypnúť prepínačom na stránke Priateľky.
-- Pri odporúčaní knihy sa priateľky ukážu ako tlačidlá s menom.
+## Priatelia
+V hornom menu (v mobile dole) je **Priatelia**. Napíš prihlasovací e-mail a appka pošle žiadosť. Tá sa ukáže na úvode a v časti Priatelia, kde sa dá prijať alebo odmietnuť.
+- Priatelia navzájom vidia rozčítané a prečítané knihy s hodnotením a pár čísel. Poznámky, citáty a polička Chcem si prečítať ostávajú súkromné. Zdieľanie sa dá vypnúť prepínačom na stránke Priatelia.
+- Pri odporúčaní knihy sa priatelia ukážu ako tlačidlá s menom.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `priatelia.sql` **→ Run**.
 
-## Chat s priateľkami
-Na karte priateľky je tlačidlo **Napísať** (alebo **Chat** s počtom nových správ). Správy prichádzajú naživo, nové správy ukazuje číslo pri Priateľkách a krátke upozornenie. Písať sa dá len prijatým priateľkám a správy vidíte len vy dve.
+## Chat s priateľmi
+Na karte v Priateľoch je tlačidlo **Napísať** (alebo **Chat** s počtom nových správ). Správy prichádzajú naživo, nové správy ukazuje číslo pri Priateľoch a krátke upozornenie. Písať sa dá len prijatým priateľom a správy vidíte len vy dvaja.
 - Raz treba zapnúť v Supabase (až po `priatelia.sql`): **SQL Editor → New query →** vlož celý obsah súboru `chat.sql` **→ Run**.
 
 ## Návšteva knižnice, odkazy a darčeky
-Na karte priateľky je tlačidlo **Navštíviť**. Otvorí sa jej knižnica s policami, skrinkami, dekoráciami aj témou, ktorú si vybrala. Ťuknutím na knihu si ju pozrieš zblízka.
+Na karte v Priateľoch je tlačidlo **Navštíviť**. Otvorí sa knižnica s policami, skrinkami, dekoráciami aj témou, ktorá je v nej nastavená. Ťuknutím na knihu si ju pozrieš zblízka.
 - **Nechať odkaz**: krátky lístok (najviac 300 znakov). Uvidí ho na úvode a dole vo svojej knižnici, nikto iný ho nevidí.
-- **Darovať dekoráciu**: vyberieš dekoráciu z obchodu a zaplatíš ju svojimi kreditmi. Kamarátka si ju postaví, kam chce. Najviac 3 darčeky a 20 odkazov za deň. Darček sa nedá vziať späť.
-- Polička Chcem si prečítať, krabica Možno niekedy, poznámky a citáty ostávajú súkromné. Kto vypne zdieľanie na stránke Priateľky, toho sa nedá navštíviť.
+- **Darovať dekoráciu**: vyberieš dekoráciu z obchodu a zaplatíš ju svojimi kreditmi. Obdarovaný človek si ju postaví, kam chce. Najviac 3 darčeky a 20 odkazov za deň. Darček sa nedá vziať späť.
+- Polička Chcem si prečítať, krabica Možno niekedy, poznámky a citáty ostávajú súkromné. Kto vypne zdieľanie na stránke Priatelia, toho sa nedá navštíviť.
 - Raz treba zapnúť v Supabase (až po `priatelia.sql` a `kredity.sql`): **SQL Editor → New query →** vlož celý obsah súboru `navsteva.sql` **→ Run**.
 
 ## Kredity, obchod a skrinky
@@ -98,7 +98,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - Keď niekto pridá knihu ručne (prepínač „Poslať knihu aj do spoločnej databázy“), nahrá vlastnú obálku alebo klikne v detaile knihy na **Opraviť údaje knihy**, uloží sa **návrh**. U neho sa zmena prejaví hneď, ostatným až po schválení.
 - Schvaľuje správkyňa: **Nastavenia → Správa appky** (alebo upozornenie na Domove). Pri návrhu môže údaje opraviť, vybrať obálku, schváliť alebo zamietnuť. V záložke **Schválené knihy** sa dá kniha upraviť alebo zmazať.
 - Schválené knihy sa vo vyhľadávaní ukazujú ako prvé (so štítkom **Overená**) a nahradia tú istú knihu z Google alebo z knižníc.
-- Fotky z návrhov sú v súkromnom úložisku (vidí ich len autorka návrhu a správkyňa). Až po schválení sa obálka skopíruje do verejného úložiska. Max. 500 kB na fotku, appka ich zmenšuje. Jedna používateľka môže poslať max. 30 návrhov za deň.
+- Fotky z návrhov sú v súkromnom úložisku (vidí ich len ten, kto návrh poslal, a správkyňa). Až po schválení sa obálka skopíruje do verejného úložiska. Max. 500 kB na fotku, appka ich zmenšuje. Z jedného účtu sa dá poslať max. 30 návrhov za deň.
 - Raz treba zapnúť v Supabase: **SQL Editor → New query →** vlož celý obsah súboru `databaza.sql` **→ Run**. Potom ešte jeden riadok, ktorý ťa urobí správkyňou (svoj prihlasovací e-mail):
   `insert into public.admins (user_id) select id from auth.users where lower(email) = lower('tvoj@email.sk') on conflict do nothing;`
   Správkyňu spoznáva databáza podľa tohto zoznamu, nie prehliadač, takže to nikto nemôže obísť.
@@ -114,13 +114,14 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `prostredia-dekoracie.sql` – 5 dekorácií k prostrediam: chata, kaviareň, les, pláž, jeseň (stačí spustiť raz)
 - `navsteva.sql` – databáza pre návštevy knižnice, odkazy a darčeky
 - `chat.sql` – databáza pre chat (správy, prečítané, živé doručovanie)
-- `priatelia.sql` – databáza pre priateľky (žiadosti, mená, zdieľanie)
+- `priatelia.sql` – databáza pre priateľov (žiadosti, mená, zdieľanie)
 - `odporucania.sql` – databáza pre odporúčania v appke
 - `index.html` – kostra stránky
 - `styles.css` – vzhľad a témy
 - `scenes.js` – animácie (draky, ruže, lupa, netopiere) a oslavy po dočítaní
 - `app.js` – logika appky
 - `config.js` – nastavenie prihlasovania
+- `vendor/` – cudzie knižnice uložené priamo v appke: supabase-js 2.119.2 (prihlasovanie, MIT) a ZXing 0.21.3 (skenovanie ISBN, Apache 2.0)
 - `supabase.sql` – databáza pre prihlasovanie
 
 ## Textúry dreva a dekorácie
