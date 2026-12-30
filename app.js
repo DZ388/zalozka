@@ -58,6 +58,13 @@ const LocalStore = {
 };
 
 const CFG = window.ZALOZKA_CONFIG || {};
+/* Podpora cez Buy Me a Coffee: zámerne len obyčajný odkaz, nie ich widget (ten by načítal cudzí skript).
+   Za podporu nie sú kredity ani výhody, tak to sľubujú pravidlá v sukromie.html. */
+const COFFEE_URL = /^https:\/\/(www\.)?buymeacoffee\.com\/[\w.-]+\/?$/.test(CFG.coffeeUrl || "") ? CFG.coffeeUrl : "";
+const coffeeHTML = (cls) => !COFFEE_URL ? "" : `<div class="${cls} card coffee">
+  <div><h3>Páči sa ti Moja polička?</h3><p class="muted">Je zadarmo a bez reklám. Ak chceš, môžeš jej prevádzku podporiť kávou. Je to dobrovoľné a v appke sa tým nič nemení.</p></div>
+  <a class="btn ghost" href="${COFFEE_URL}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h13v1h1.5a3.5 3.5 0 0 1 0 7H16.6a6 6 0 0 1-5.1 3H9.5A5.5 5.5 0 0 1 4 13.5zm13 3v2.5l-.1.5h1.6a1.5 1.5 0 0 0 0-3zM7 2h1.800v4H7zm4.500 0h1.800v4h-1.800zM3 20.5h16V22H3z"/></svg>Kúpiť kávu<span class="sr"> cez Buy Me a Coffee, otvorí sa na novej karte</span></a>
+</div>`;
 /* Prihlásenie cez Google: prehliadač ide na Google a vráti sa s podpísaným potvrdením (ID token)
    priamo na adresu appky, to overí Supabase. Na obrazovke Google je preto naša doména.
    Tlačidlo sa ukáže, až keď je vyplnený googleClientId a Google je zapnutý v Supabase. */
@@ -1826,7 +1833,8 @@ function renderStats() {
     ${fastest || longest ? `<div class="two section">
       ${fastest ? `<div class="card"><h3>Najrýchlejšie dočítaná</h3><p><b>${esc(fastest.title)}</b><br><span class="muted">za ${nDni(daysBetween(fastest.startDate, fastest.endDate) + 1)}</span></p></div>` : ""}
       ${longest && longest.pages ? `<div class="card"><h3>Najhrubšia kniha</h3><p><b>${esc(longest.title)}</b><br><span class="muted">${nStran(longest.pages)}</span></p></div>` : ""}
-    </div>` : ""}`;
+    </div>` : ""}
+    ${coffeeHTML("section")}`;
   $("#yearSel").onchange = (e) => { statYear = +e.target.value; renderStats(); $("#yearSel").focus(); };
 }
 
@@ -3358,6 +3366,7 @@ function openSettings() {
         <label class="btn ghost">Obnoviť zo zálohy<input type="file" accept="application/json,.json" id="impIn" class="sr"></label></div>
         ${cloud && safetyOn ? `<div id="oldVers" class="old-vers"><button class="btn quiet small" id="oldVersBtn">Vrátiť staršiu verziu knižnice</button></div>` : ""}
       </div>
+      ${coffeeHTML("block")}
       <p class="hint"><a href="sukromie.html" target="_blank" rel="noopener">Ochrana osobných údajov a pravidlá</a></p>
       <p class="hint">Fotky pozadia: <a href="${ZScenes.PHOTOS[s.genre].page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].desc}</a>${ZScenes.PHOTOS[s.genre].more ? `, <a href="${ZScenes.PHOTOS[s.genre].more.page}" target="_blank" rel="noopener">${ZScenes.PHOTOS[s.genre].more.desc}</a>` : ""}, Unsplash (licencia Unsplash).</p>
     </div>`;

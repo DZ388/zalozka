@@ -8,6 +8,8 @@ window.ZALOZKA_CONFIG = {
   // Prihlásenie cez Google: Client ID (verejný, končí na .apps.googleusercontent.com). Prázdny = tlačidlo sa neukáže.
   // Client secret sem NIKDY nedávaj, patrí len do Supabase.
   googleClientId: "569637720903-icekiu4fpdmcj5bs55lpvrgo39s89ac2.apps.googleusercontent.com",
+  // Stránka na Buy Me a Coffee, celá adresa: https://buymeacoffee.com/meno. Prázdna = v appke nie je nič o podpore.
+  coffeeUrl: "",
   // Kľúč pre Google Books (verejný, obmedzený na adresu appky). Bez neho Google často odmietne hľadanie.
   googleBooksKey: "AIzaSyAOAgM2r6-fvkTn59m-rcEeRfuT5G738EE"
 };
