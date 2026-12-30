@@ -27,6 +27,11 @@ Najjednoduchšie cez GitHub Pages (zadarmo):
 Po zapnutí prihlasovania sa knihy z prehliadača pri prvom prihlásení presunú do tvojho účtu.
 Každá kamoška si vytvorí vlastný účet a vidí iba svoje knihy.
 
+## Import z Goodreads
+**Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v Záložke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v Záložke sú, sa preskočia, a celý import sa dá hneď vrátiť.
+- Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
+- Obálky Goodreads neposiela, appka ich dohľadá na pozadí. V Supabase netreba nič spúšťať.
+
 ## Skutočné chrbty kníh z fotky
 V detaile knihy ťukni na **Odfotiť chrbát**, odfoť ho (alebo vyber fotku) a potiahni štyri body na jeho rohy. Appka fotku vyrovná a kniha stojí na poličke s ozajstným chrbtom. Tlačidlom **Zmeniť chrbát → Vrátiť pôvodný chrbát** sa dá kedykoľvek vrátiť nakreslený.
 Fotka sa ukladá zmenšená priamo ku knihám v tvojom účte, v Supabase netreba nič spúšťať.

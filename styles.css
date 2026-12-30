@@ -1147,3 +1147,16 @@ html.calm .deco-body .steam{display:none}html.calm .deco-body .glow,html.calm .d
 .slip-from{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
 .slip .row{gap:8px}
 @media (max-width:560px){.visit-acts{width:100%}.visit-acts .btn{flex:1}.visit-book{grid-template-columns:88px minmax(0,1fr)}}
+
+/* ---------- import z Goodreads ---------- */
+.gr-steps{margin:16px 0 0;padding-left:24px;display:grid;gap:16px}
+.gr-steps li{padding-left:4px}
+.gr-steps li::marker{font-weight:700}
+.gr-steps .btn{display:flex;width:fit-content;margin-top:10px}
+.gr-file{margin-top:12px;width:100%;display:flex}
+.gr-file:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.gr-shelves{display:grid;gap:4px;margin:12px 0}
+.gr-acts{margin-top:18px}
+.gr-link{margin-top:12px}
+#grTitle:focus{outline:none}
+@media (max-width:560px){.gr-acts .btn{flex:1 1 100%}}
