@@ -860,13 +860,20 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
   .detail .cover-col>:not(.cover){grid-column:2;margin-top:0!important}
   .spine-block{flex-direction:row}.spine-block .btn{flex:1;width:auto}.spine-thumb{height:92px;flex:none}
 }
-.spine-tips{margin:10px 0 18px;padding-left:20px;color:var(--muted);display:grid;gap:4px}
+.cam-stage{position:relative;width:min(100%,calc(min(56vh,520px) * var(--ar,.75)));aspect-ratio:var(--ar,.75);margin:0 auto;background:#000;border-radius:12px;overflow:hidden}
+.cam-stage video,.cam-stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cam-stage .dim,.spine-stage .dim{fill:rgba(0,0,0,.5)}
+.cam-stage .dim{fill:rgba(0,0,0,.4)}
+.cam-stage .edge{fill:none;stroke:#ffd54a;stroke-width:2.5px;stroke-dasharray:10 7;vector-effect:non-scaling-stroke}
+.cam-acts{justify-content:center;margin-top:14px}
+.manual-shots{align-items:center;gap:10px 14px;padding:10px 12px 12px}
+.manual-shots .shot{display:inline-flex;align-items:center;gap:10px}
+.manual-shots img{height:72px;width:auto;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .spine-how{margin:0 0 12px}
 .spine-work{display:flex;gap:18px;justify-content:center;align-items:center}
 .spine-stage{--sh:min(56vh,520px);position:relative;flex:0 1 calc(var(--sh) * var(--ar,.75));min-width:0;aspect-ratio:var(--ar,.75);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:move}
 .spine-stage>canvas[data-photo]{display:block;width:100%;height:100%;border-radius:8px}
 .spine-stage>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.spine-stage .dim{fill:rgba(0,0,0,.5)}
 .spine-stage .edge{fill:none;stroke:#ffd54a;stroke-width:2px;vector-effect:non-scaling-stroke}
 /* bod je presne na rohu, plocha na chytenie je posunutá von, aby sa pri úzkom chrbte neprekrývali */
 .spine-dot{all:unset;position:absolute;width:44px;height:44px;margin:-22px;cursor:grab;touch-action:none}
@@ -879,6 +886,7 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
 .spine-loupe.low{top:auto;bottom:8px}
 .spine-prev{margin:0;flex:none;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .spine-prev canvas{height:166px;width:auto;border-radius:2px;box-shadow:3px 0 6px rgba(0,0,0,.35)}
+@media (max-width:560px){.is-cover .spine-prev canvas{height:104px}}
 .spine-acts{margin-top:10px}
 .spine-again{margin-top:10px;font-size:14px}
 .spine-again .btn.ghost{border-color:transparent;background:transparent}
