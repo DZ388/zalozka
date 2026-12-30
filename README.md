@@ -34,6 +34,9 @@ Tlačidlo **Pokračovať cez Google** sa ukáže, až keď platí oboje: v `conf
 - V Google Cloud (Google Auth Platform → Clients, typ Web application) musí byť medzi **Authorized redirect URIs** presne `https://mojapolicka.sk/`. Client secret appka nepoužíva, patrí len do Supabase.
 - V okne vnútri Instagramu či Facebooku Google prihlásenie nedovolí, appka tam poradí otvoriť stránku v prehliadači.
 
+## Podpora cez Buy Me a Coffee
+Do `config.js` daj do `coffeeUrl` adresu svojej stránky (`https://buymeacoffee.com/meno`). Tlačidlo **Kúpiť kávu** sa potom ukáže v Nastaveniach a dole v Štatistikách. Kým je `coffeeUrl` prázdne, v appke nič nepribudne. Je to obyčajný odkaz, žiadny cudzí skript.
+
 ## Import z Goodreads
 **Nastavenia → Import z Goodreads** (alebo dole v okne Pridať knihu). Na Goodreads klikni v prehliadači na **Export Library**, stiahni súbor a vyber ho v appke. Prenesú sa poličky, hodnotenia, recenzie a dátumy dočítania. Knihy, ktoré už v appke sú, sa preskočia, a celý import sa dá hneď vrátiť.
 - Prečítané knihy sa rátajú do štatistík a odznakov za knihy, kredity ani dni v sérii za ne nie sú. Súkromné poznámky z Goodreads sa neprenášajú.
