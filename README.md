@@ -121,6 +121,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 
 ## Súbory
 - `databaza.sql` – spoločná databáza kníh, návrhy, správkyne a úložisko obálok
+- `povodny-nazov.sql` – doplnok k `databaza.sql`: slovenské vydanie sa nájde aj podľa anglického názvu
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
 - `vyzvy.sql` – kredity za splnené mesačné výzvy
