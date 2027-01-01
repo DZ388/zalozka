@@ -310,12 +310,15 @@ async function searchBooks(q, signal) {
 // shelf "read" = kniha prečítaná v minulosti: bez kreditov, bez dňa v sérii (endDate je nepovinný dátum dočítania)
 function addBook(r, shelf, endDate = "", extra = "") {
   const exists = state.books.find((b) => sameBook(b, r));
+  const chal = shelf !== "read" && CHALLENGES.find((c) => c.id === pickAdded);
+  if (exists && chal && exists.shelf !== "read") { setChallengeBook(chal, exists); $("#addDlg").close(); render(); toast(`„${exists.title}“ je tvoja kniha do výzvy.`); return null; }
   if (exists) { toast("Túto knihu už máš na poličke."); openBook(exists.id); return null; }
   const b = { id: uid(), key: r.key || "manual:" + uid(), src: r.src || "manual", title: r.title, authors: r.authors || [], cover: r.cover || "", pages: Number(r.pages) || 0, year: r.year || "", isbn: r.isbn || "", categories: r.categories || [],
     shelf, startDate: shelf === "reading" ? today() : "", endDate: "", currentPage: 0, rating: 0, review: "", quotes: [], log: [], addedAt: Date.now() };
   if (r.catId) b.catId = r.catId;
   if (shelf === "read") { b.pastRead = true; b.endDate = endDate; b.currentPage = b.pages; }
   state.books.unshift(b);
+  if (chal) { setChallengeBook(chal, b); extra += " Je to tvoja kniha do výzvy."; }
   save();
   $("#addDlg").close();
   render();
@@ -431,6 +434,81 @@ function streakCard(st) {
     </div>
   </section>`;
 }
+
+/* ---------- mesačné výzvy ----------
+   Nová výzva = nový riadok tu. Na Domove je len vo svojom mesiaci, získaný odznak ostáva navždy.
+   settings.challenges[id] = { bookId, done: dátum dočítania, title }. Splnená je, keď je vybraná kniha dočítaná v danom mesiaci. */
+const CHALLENGES = [
+  { id: "2027-01", month: "Januárová výzva", name: "Kniha, ktorá čaká najdlhšie", badge: "Trpezlivá kniha", medal: ["JAN", "2027"],
+    text: "Vyber si knihu, ktorú máš doma najdlhšie neprečítanú, a dočítaj ju do 31. januára.", until: "do 31. januára" },
+];
+const challengeNow = () => CHALLENGES.find((c) => today().startsWith(c.id));
+const challengeState = (c) => state.settings.challenges?.[c.id] || {};
+let pickAdded = ""; // výzva, do ktorej pôjde práve pridávaná kniha
+// volá sa pri každom vykreslení, aby platila každá cesta k dočítaniu (tlačidlo, presun na policu, oprava dátumu)
+function checkChallenges() {
+  for (const c of CHALLENGES) {
+    const x = state.settings.challenges?.[c.id], b = x && book(x.bookId);
+    if (!b) continue;
+    const ok = b.shelf === "read" && !b.pastRead && (b.endDate || "").startsWith(c.id);
+    if (ok && !x.done) {
+      x.done = b.endDate; x.title = b.title; save();
+      whenQuiet(() => challengeState(c).done && toast(`Výzva splnená! Máš odznak ${c.badge}.`));
+    } else if (!ok && x.done && challengeNow() === c) { delete x.done; delete x.title; save(); } // omylom dočítaná; po skončení mesiaca odznak ostáva
+  }
+}
+// počká, kým zmizne predošlá hláška
+function whenQuiet(fn) { setTimeout(() => ($("#toast").classList.contains("show") ? whenQuiet(fn) : fn()), 700); }
+function setChallengeBook(c, b) {
+  (state.settings.challenges ||= {})[c.id] = { bookId: b.id };
+  save();
+}
+const challengeMedal = (c, cls) => `<div class="badge ${cls} ch-medal" aria-hidden="true"><span class="medal"><b>${c.medal[0]}</b><small>${c.medal[1]}</small></span></div>`;
+function challengeCard() {
+  const c = challengeNow(); if (!c) return "";
+  const x = challengeState(c), b = book(x.bookId);
+  const end = new Date(+c.id.slice(0, 4), +c.id.slice(5), 0).getDate(), left = end - +today().slice(8);
+  const leftTxt = left ? `${plural(left, "Ostáva", "Ostávajú", "Ostáva")} ${nDni(left)}` : "Dnes je posledný deň";
+  const head = `<p class="eyebrow">${c.month}</p><h2 id="h-chal">${c.name}</h2>`;
+  if (x.done) return `<section class="section card challenge" aria-labelledby="h-chal">${challengeMedal(c, "gold")}
+    <div>${head}<p><b>Splnené!</b> „${esc(x.title)}“ sa konečne dočkala a odznak ${c.badge} je tvoj.</p>
+    <div class="row"><a class="btn ghost small" href="#odznaky">Pozrieť odznaky</a></div></div></section>`;
+  if (!b) return `<section class="section card challenge" aria-labelledby="h-chal">${challengeMedal(c, "locked")}
+    <div>${head}<p>${c.text} Získaš odznak ${c.badge}.</p>
+    <div class="row"><button type="button" class="btn small" data-chal="pick">Vybrať knihu</button><span class="hint">${leftTxt}</span></div></div></section>`;
+  const p = pct(b);
+  return `<section class="section card challenge" aria-labelledby="h-chal">
+    <button type="button" class="book-tile ch-cover" data-open="${b.id}" aria-label="Otvoriť ${esc(b.title)}">${coverHTML(b)}</button>
+    <div>${head}<p><b>${esc(b.title)}</b>${b.authors.length ? ` <span class="muted">${esc(b.authors.join(", "))}</span>` : ""}</p>
+    ${b.pages && b.shelf === "reading" ? `<div class="bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Pokrok vo výzve"><i style="width:${p}%"></i></div>` : ""}
+    <p class="hint">${b.shelf === "read" ? "Táto kniha nebola dočítaná v januári cez appku, vyber si inú." : `Dočítaj ju ${c.until}. ${leftTxt}.`}</p>
+    <div class="row">${b.shelf === "reading" ? `<button type="button" class="btn small" data-progress="${b.id}">Zapísať pokrok</button>` : b.shelf === "read" ? "" : `<button type="button" class="btn small" data-chal="start">Začať čítať</button>`}
+      <button type="button" class="btn quiet small" data-chal="pick">Zmeniť knihu</button></div></div></section>`;
+}
+function openChallengePick() {
+  const c = challengeNow(); if (!c) { render(); return; }
+  const d = $("#miniDlg"), cur = challengeState(c).bookId;
+  const list = state.books.filter((b) => b.shelf !== "read").sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+  d.innerHTML = `
+    <form method="dialog" class="sheet-head"><h2>Ktorá čaká najdlhšie?</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
+    <div class="sheet-body">
+      <p class="muted">${list.length ? "Navrchu sú knihy, ktoré máš v appke najdlhšie." : "Na poličke zatiaľ nemáš žiadnu neprečítanú knihu. Pridaj tú, ktorá ti doma čaká najdlhšie."}</p>
+      <button type="button" class="btn ${list.length ? "ghost" : ""}" data-chal="add" style="width:100%;margin:12px 0">Pridať knihu, ktorá tu nie je</button>
+      ${list.length > 10 ? `<label class="sr" for="chQ">Hľadať v mojich knihách</label><input id="chQ" type="search" placeholder="Hľadať v mojich knihách…" style="margin-bottom:12px">` : ""}
+      <ul class="ch-list">${list.map((b) => `<li><button type="button" data-chal="book" data-chbook="${b.id}" aria-pressed="${b.id === cur}">${coverHTML(b)}
+        <span><b>${esc(b.title)}</b><span class="muted">${esc(b.authors.join(", "))}</span><span class="hint">${SHELVES[b.shelf]} · pridané ${fmtD(ymd(new Date(b.addedAt)))}</span></span></button></li>`).join("")}</ul>
+    </div>`;
+  const q = $("#chQ", d);
+  if (q) q.oninput = () => { const f = q.value.trim().toLowerCase(); $$(".ch-list li", d).forEach((li) => (li.hidden = !li.textContent.toLowerCase().includes(f))); };
+  if (!d.open) d.showModal();
+}
+function challengeAct(act, id) {
+  const c = challengeNow(); if (!c) { render(); return; }
+  if (act === "pick") openChallengePick();
+  else if (act === "add") { $("#miniDlg").close(); openAdd(); pickAdded = c.id; }
+  else if (act === "book") { const b = book(id); if (!b) return; setChallengeBook(c, b); $("#miniDlg").close(); render(); toast(`„${b.title}“ je tvoja kniha do výzvy.`); }
+  else if (act === "start") { const b = book(challengeState(c).bookId); if (!b) return; setShelf(b, "reading"); render(); toast(`Začínaš čítať „${b.title}“. Veľa zábavy!`); }
+}
 const finishedIn = (y) => state.books.filter((b) => b.shelf === "read" && b.endDate && b.endDate.startsWith(String(y)));
 
 /* ---------- router ---------- */
@@ -447,6 +525,7 @@ function render() {
   if (visit && r !== "navsteva") leaveVisit();
   const tab = r === "navsteva" ? "priatelia" : r;
   $$(".tabs a").forEach((a) => (a.dataset.route === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  checkChallenges();
   ROUTES[r]();
   showIncomingRec();
 }
@@ -513,6 +592,8 @@ function renderHome() {
   </section>
 
   ${streakCard(st)}
+
+  ${challengeCard()}
 
   ${requestsHTML()}
 
@@ -1996,13 +2077,20 @@ function renderBadges() {
   const nBooks = read.length, nPages = read.reduce((s, b) => s + (b.pages || 0), 0);
   const sGot = MILESTONES.filter((m) => badgeDate(m, st)).length;
   const bGot = BOOK_MS.filter((m) => nBooks >= m).length, pGot = PAGE_MS.filter((m) => nPages >= m).length;
-  const total = MILESTONES.length + BOOK_MS.length + PAGE_MS.length, got = sGot + bGot + pGot;
+  const chals = CHALLENGES.filter((c) => challengeState(c).done || c === challengeNow()), cGot = chals.filter((c) => challengeState(c).done).length;
+  const total = MILESTONES.length + BOOK_MS.length + PAGE_MS.length + chals.length, got = sGot + bGot + pGot + cGot;
   $("#main").innerHTML = `
     <div class="section-head"><h1 style="margin:0">Odznaky</h1><span class="chip">${got} z ${total}</span></div>
     <section class="section card" aria-labelledby="h-b"><h2 id="h-b">Séria čítania <small class="muted">${sGot}/${MILESTONES.length}</small></h2>
       <p class="muted">Za každý míľnik dní čítania v rade. Ostanú ti, aj keď sa séria preruší. Teraz: ${nDni(st.cur)} v rade, najdlhšia ${nDni(st.best)}.</p>
       ${badgesHTML(st)}
     </section>
+    ${chals.length ? `<section class="section card" aria-labelledby="h-bc"><h2 id="h-bc">Mesačné výzvy <small class="muted">${cGot}/${chals.length}</small></h2>
+      <p class="muted">Odznak za výzvu sa dá získať len v jej mesiaci. Keď ho máš, ostane ti.</p>
+      <ul class="badges" role="list">${chals.map((c) => { const x = challengeState(c); return `<li class="badge ${x.done ? "gold" : "locked"}" title="${x.done ? `Získané ${fmtD(x.done)}: ${esc(x.title)}` : esc(c.text)}">
+        <span class="medal" aria-hidden="true"><b>${c.medal[0]}</b><small>${c.medal[1]}</small></span>
+        <span class="b-name">${c.badge}</span><span class="sr">${x.done ? "získaný odznak" : "zatiaľ nezískaný odznak"}: ${c.name}</span></li>`; }).join("")}</ul>
+    </section>` : ""}
     <section class="section card" aria-labelledby="h-bb"><h2 id="h-bb">Prečítané knihy <small class="muted">${bGot}/${BOOK_MS.length}</small></h2>
       <p class="muted">Rátajú sa všetky knihy na polici Prečítané. Zatiaľ ${nBooks}.</p>
       ${badgeGroup(BOOK_MS, nBooks, BOOK_NAMES, (m) => (m >= 50 ? "gold" : m >= 10 ? "silver" : "bronze"), (m) => plural(m, "kniha", "knihy", "kníh"), "kníh")}
@@ -4405,6 +4493,7 @@ document.addEventListener("click", async (e) => {
     save(); $("#bookDlg").close(); render();
     toast(`„${b.title}“ odstránená.`, { label: "Späť", fn: () => { state.books.splice(i, 0, b); save(); render(); } });
   }
+  else if (ds.chal) challengeAct(ds.chal, ds.chbook);
   else if (ds.act === "add") openAdd();
   else if (ds.act === "goodreads") { ["#addDlg", "#setDlg"].forEach((x) => $(x).open && $(x).close()); openGoodreads(); }
   else if (ds.act === "shop") openShop();
@@ -4418,6 +4507,7 @@ document.addEventListener("click", async (e) => {
   else if (ds.act === "goal") { openSettings(); setTimeout(() => $("#goalIn").focus(), 50); }
   else if (ds.genre && t.closest("#onb")) { state.settings.genre = ds.genre; applyTheme(); $$("#onb .theme-card").forEach((c) => c.setAttribute("aria-pressed", String(c === t))); }
 });
+$("#addDlg").addEventListener("close", () => { pickAdded = ""; });
 $("#addBtn").onclick = () => openAdd();
 $("#settingsBtn").onclick = openSettings;
 $(".brand").addEventListener("click", () => { if (!ready) render(); }); // z prihlásenia späť na úvod, aj keď sa adresa nezmení
