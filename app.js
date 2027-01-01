@@ -44,7 +44,7 @@ const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- storage ---------- */
-const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner", DEMO_KEY = "zalozka:ukazka", TAB_KEY = "zalozka:okno", RESCUE_KEY = "zalozka:zachrana";
+const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner", DEMO_KEY = "zalozka:ukazka", LOOK_KEY = "zalozka:vzhlad", TAB_KEY = "zalozka:okno", RESCUE_KEY = "zalozka:zachrana";
 let lsKey = LS_KEY; // ukážka bez účtu má vlastné miesto, aby sa nezmiešala s knihami účtu
 const defaults = () => ({ books: [], decor: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
@@ -234,6 +234,8 @@ function applyTheme() {
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   $('meta[name="theme-color"]').content = bg || "#f6f3ee";
   window.ZScenes && ZScenes.build(genre);
+  // vzhľad pre ďalšie otvorenie: index.html ho použije hneď, skôr než sa načítajú knihy
+  if (ready && user && !visit && s.onboarded) try { localStorage.setItem(LOOK_KEY, JSON.stringify({ genre, mode: s.mode, calm: !!s.calm, bg })); } catch { /* plné úložisko */ }
 }
 let resizeT;
 addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => ZScenes.build(document.documentElement.dataset.genre), 400); });
@@ -1337,6 +1339,7 @@ function commitMove(id, zoneEl, fromZone) {
 (function bookDrag() {
   let drag = null, pending = null, swallowClick = false, raf = 0;
 
+  // knihy sa presunú až po pustení: v rade sa odsunú nabok, na inej doske sa objavia (neprelietajú cez celú poličku)
   function flip(zones, mutate) {
     const els = zones.flatMap((z) => $$(".sb", z)).filter((e) => e !== (drag && drag.el));
     const before = new Map(els.map((e) => [e, e.getBoundingClientRect()]));
@@ -1345,12 +1348,12 @@ function commitMove(id, zoneEl, fromZone) {
     els.forEach((e) => {
       const a = before.get(e), b = e.getBoundingClientRect();
       const dx = a.left - b.left, dy = a.top - b.top;
-      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+      if (Math.abs(dy) > 2) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+      else if (dx) e.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: "ease-out" });
     });
   }
 
   function start(el, x, y) {
-    freezeOrder();
     const r = el.getBoundingClientRect();
     const ghost = el.cloneNode(true);
     ghost.removeAttribute("data-open"); ghost.removeAttribute("id");
@@ -1359,7 +1362,7 @@ function commitMove(id, zoneEl, fromZone) {
     el.closest(".case").appendChild(ghost);
     el.classList.add("sb-hole");
     document.body.classList.add("dragging");
-    drag = { el, ghost, dx: x - r.left, dy: y - r.top, x, y, zone: el.parentElement };
+    drag = { el, ghost, dx: x - r.left, dy: y - r.top, w: r.width, h: r.height, x, y, zone: el.parentElement, spot: null, dirty: true };
     if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
     move(x, y);
     loop();
@@ -1371,7 +1374,8 @@ function commitMove(id, zoneEl, fromZone) {
       if (!drag) return;
       const edge = 70, y = drag.y;
       const v = y < edge ? -(edge - y) / 4 : y > innerHeight - edge ? (y - (innerHeight - edge)) / 4 : 0;
-      if (v) { scrollBy(0, v); place(drag.x, drag.y); }
+      if (v) { scrollBy(0, v); drag.dirty = true; }
+      if (drag.dirty) { drag.dirty = false; place(drag.x, drag.y); }
       raf = requestAnimationFrame(tick);
     });
   }
@@ -1379,59 +1383,95 @@ function commitMove(id, zoneEl, fromZone) {
   function move(x, y) {
     drag.x = x; drag.y = y;
     drag.ghost.style.transform = `translate(${x - drag.dx - parseFloat(drag.ghost.style.left)}px,${y - drag.dy - parseFloat(drag.ghost.style.top)}px) rotate(-3deg) scale(1.06)`;
-    place(x, y);
+    drag.dirty = true;
   }
 
   function place(x, y) {
     const hit = document.elementFromPoint(x, y);
     const overBox = !!(hit && hit.closest(".dnf-box")) && drag.el.dataset.id[0] !== "d";
     $$(".dnf-box").forEach((bx) => bx.classList.toggle("drop", overBox));
-    if (overBox) return;
-    const zone = hit && hit.closest(".books");
-    if (!zone) return;
-    const items = $$(".sb", zone).filter((e) => e !== drag.el);
-    let ref = null, after = false;
-    const row = items.filter((e) => { const r = e.getBoundingClientRect(); return y >= r.top - 40 && y <= r.bottom + 30; });
-    if (row.length) {
-      let best = Infinity;
-      row.forEach((e) => { const r = e.getBoundingClientRect(); const d = Math.abs(x - (r.left + r.width / 2)); if (d < best) { best = d; ref = e; after = x > r.left + r.width / 2; } });
-    } else if (items.length) {
-      const first = items[0].getBoundingClientRect();
-      if (y < first.top) { ref = items[0]; after = false; } else { ref = items[items.length - 1]; after = true; }
+    if (overBox) { mark(null); return; }
+    // rozhoduje stred ťahanej veci, nie prst: ten býva na jej okraji
+    const cx = x - drag.dx + drag.w / 2, cy = y - drag.dy + drag.h / 2;
+    const at = document.elementFromPoint(cx, cy), zone = (at && at.closest(".books")) || (hit && hit.closest(".books"));
+    if (zone && zone.closest(".case:not(.visit)")) mark(findSpot(zone, cx, cy));
+  }
+
+  // Miesto medzi dvoma knihami. Počas ťahania sa polička nemení, preto sa pri tej istej polohe nájde vždy to isté miesto.
+  // (offsetLeft/offsetTop nezávisia od práve bežiacich animácií)
+  function findSpot(zone, cx, cy) {
+    const items = $$(".sb", zone), z = zone.getBoundingClientRect();
+    if (!items.length) return { zone, empty: true, prev: null, right: null, next: $(".dnf-box", zone), top: 0, left: zone.clientWidth / 2 };
+    const tops = [...new Set(items.map((e) => e.offsetTop))], h = items[0].offsetHeight;
+    const far = (t) => Math.abs(cy - z.top - t - h / 2);
+    const top = tops.reduce((a, t) => (far(t) < far(a) ? t : a));
+    const row = items.filter((e) => e.offsetTop === top);
+    const i = row.findIndex((e) => cx - z.left < e.offsetLeft + e.offsetWidth / 2);
+    const right = i < 0 ? null : row[i], prev = i < 0 ? row[row.length - 1] : row[i - 1] || null;
+    return { zone, top, right, prev, left: right ? right.offsetLeft : prev.offsetLeft + prev.offsetWidth, next: right || items[items.indexOf(prev) + 1] || $(".dnf-box", zone) };
+  }
+
+  // ukáže, kam sa vec postaví: svetlá čiara a susedné knihy sa trochu rozostúpia
+  function mark(spot) {
+    const old = drag.spot;
+    if (old && spot && old.zone === spot.zone && old.next === spot.next && old.top === spot.top) return;
+    unmark();
+    drag.spot = spot;
+    if (!spot || spot.prev === drag.el || spot.right === drag.el) return; // tam už stojí
+    if (spot.prev) spot.prev.classList.add("sb-left");
+    if (spot.right) spot.right.classList.add("sb-right");
+    const line = document.createElement("span");
+    line.className = "sb-line"; line.style.left = spot.left + "px"; line.style.top = spot.top + "px";
+    spot.zone.appendChild(line);
+  }
+  function unmark() {
+    $$(".sb-line").forEach((e) => e.remove());
+    $$(".sb-left,.sb-right").forEach((e) => e.classList.remove("sb-left", "sb-right"));
+  }
+
+  // dekorácia má stáť na tej doske, kam ju človek položil, aj keď sa tam kvôli nej musí posunúť kniha
+  function keepRow(el, spot) {
+    const zone = spot.zone, next = el.nextSibling, dir = Math.sign(spot.top - el.offsetTop);
+    for (let i = 0; dir && i < 8 && Math.sign(spot.top - el.offsetTop) === dir; i++) {
+      const sib = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+      if (!sib || !sib.classList.contains("sb")) break;
+      zone.insertBefore(el, dir < 0 ? sib : sib.nextSibling);
     }
-    const target = ref ? (after ? ref.nextSibling : ref) : null;
-    if (drag.el.parentElement === zone && (target === drag.el || drag.el.nextSibling === target)) return;
-    const zones = [...new Set([drag.el.parentElement, zone])];
-    flip(zones, () => zone.insertBefore(drag.el, target));
-    zones.forEach((z) => z.classList.toggle("is-empty", !$(".sb", z)));
+    if (el.offsetTop !== spot.top) zone.insertBefore(el, next);
   }
 
   function end(cancel) {
     cancelAnimationFrame(raf);
     if (!drag) return;
-    const { el, ghost } = drag;
-    const r = el.getBoundingClientRect();
+    if (!cancel) place(drag.x, drag.y);
+    const { el, ghost, spot } = drag, id = el.dataset.id, fromZone = drag.zone.dataset.zone;
+    unmark();
     document.body.classList.remove("dragging");
     $$(".dnf-box.drop").forEach((bx) => bx.classList.remove("drop"));
-    const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
-    if (reduceMotion()) done();
-    else {
-      const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 160, easing: "ease-out" });
-      a.onfinish = done;
-    }
-    const hitBox = !cancel && el.dataset.id[0] !== "d" && document.elementFromPoint(drag.x, drag.y);
+    swallowClick = true; setTimeout(() => (swallowClick = false), 50);
+    const hitBox = !cancel && id[0] !== "d" && document.elementFromPoint(drag.x, drag.y);
     if (hitBox && hitBox.closest(".dnf-box")) {
-      const id = el.dataset.id, gr = ghost.getBoundingClientRect();
+      const gr = ghost.getBoundingClientRect();
       ghost.remove(); drag = null;
-      swallowClick = true; setTimeout(() => (swallowClick = false), 50);
       tossToBox(id, { from: gr });
       return;
     }
-    const moved = !cancel;
-    const id = el.dataset.id, zone = el.parentElement, fromZone = drag.zone.dataset.zone;
+    const moved = !cancel && spot && spot.prev !== el && spot.right !== el;
+    if (moved) flip([...new Set([drag.zone, spot.zone])], () => {
+      spot.zone.insertBefore(el, spot.next);
+      if (id[0] === "d" && !spot.empty) keepRow(el, spot);
+    });
     drag = null;
-    swallowClick = true; setTimeout(() => (swallowClick = false), 50);
-    if (moved) { commitMove(id, zone, fromZone); setTimeout(() => { if (route() === "kniznica") { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 180); }
+    const r = el.getBoundingClientRect();
+    const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
+    if (reduceMotion()) done();
+    else {
+      const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 180, easing: "ease-out", fill: "forwards" });
+      a.onfinish = done;
+    }
+    if (!moved) return;
+    freezeOrder(); commitMove(id, spot.zone, fromZone);
+    setTimeout(() => { if (route() === "kniznica" && !drag) { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 210);
   }
 
   // myš
@@ -4229,7 +4269,7 @@ async function unblockUser(who) {
 /* odhlásenie a zmazanie účtu: knihy nenechať v prehliadači ďalšiemu človeku */
 function clearLocal() {
   clearTimeout(saveTimer);
-  [LS_KEY, OWNER_KEY, REC_KEY, DEMO_KEY, TAB_KEY, RESCUE_KEY].forEach((k) => localStorage.removeItem(k));
+  [LS_KEY, OWNER_KEY, REC_KEY, DEMO_KEY, TAB_KEY, RESCUE_KEY, LOOK_KEY].forEach((k) => localStorage.removeItem(k));
 }
 async function logout(btn) {
   btn.disabled = true;
@@ -4509,6 +4549,7 @@ let looseNote = ""; // knihy zapísané v prehliadači ešte bez účtu
 const G_FAIL = "Prihlásenie cez Google sa nepodarilo. Skús to znova.";
 addEventListener("pageshow", (e) => { const b = $("#gBtn"); if (e.persisted && b) b.disabled = false; }); // späť z Google
 function renderAuth(mode = "welcome", note = "") {
+  localStorage.removeItem(LOOK_KEY); document.body.classList.remove("cloud");
   document.body.classList.add("bare");
   if (mode === "welcome") {
     $("#main").innerHTML = `

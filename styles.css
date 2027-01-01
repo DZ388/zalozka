@@ -916,6 +916,11 @@ html[data-genre=romance] .books:not(:has(.sb))::before,html[data-genre=romance] 
 /* ťahanie */
 .sb-hole .sb-body{opacity:.18;filter:grayscale(1)}
 .sb-hole .bm{opacity:0}
+/* kam sa kniha postaví po pustení */
+.dragging .sb{transition:translate .14s ease-out}
+.dragging .sb-left{translate:-5px}
+.dragging .sb-right{translate:5px}
+.sb-line{position:absolute;z-index:2;width:5px;margin-left:-3px;height:calc(var(--bookmax) * .96);transform:translateY(calc(var(--row) - var(--plank) - var(--bookmax) * .96));border-radius:3px;background:var(--accent);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 14px 3px color-mix(in srgb,var(--accent) 70%,transparent);pointer-events:none}
 .sb-ghost{position:fixed;z-index:1000;margin:0;pointer-events:none;cursor:grabbing;transform-origin:50% 80%;transition:none}
 .sb-ghost .sb-body{transform:none!important;box-shadow:0 18px 40px rgba(0,0,0,.55)}
 body.dragging,body.dragging *{cursor:grabbing!important}
