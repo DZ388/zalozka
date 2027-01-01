@@ -1091,6 +1091,23 @@ html.calm .flame-big.lit svg{animation:none}
 .badge.bronze .medal b,.badge.bronze .medal small{color:#2a1306}
 .badge.locked .medal{--m1:var(--surface-2);--m2:var(--surface-2);--m3:var(--surface-2);background:var(--surface-2);box-shadow:inset 0 0 0 2px var(--line)}
 .badge.locked .medal b,.badge.locked .medal small{color:var(--muted);text-shadow:none}
+/* mesačná výzva */
+.challenge{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:center}
+.challenge h2{margin:2px 0 6px}
+.challenge p{margin:0 0 10px}
+.challenge .eyebrow{margin:0}
+.challenge .bar{margin-bottom:10px}
+.challenge .row{align-items:center}
+.challenge .row .hint{margin:0}
+.ch-medal .medal{width:88px;height:88px}
+.ch-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ch-list li[hidden]{display:none}
+.ch-list button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}
+.ch-list button:hover{background:var(--surface-2)}
+.ch-list button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ch-list button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ch-list button>span{display:grid;gap:2px;min-width:0}
+@media (max-width:480px){.challenge{grid-template-columns:72px minmax(0,1fr);gap:14px}.ch-medal .medal{width:68px;height:68px}.ch-medal .medal b{font-size:20px}}
 .b-name{font-size:13px;font-weight:600}
 .badge.locked .b-name{color:var(--muted);font-weight:500}
 .heat-legend i.l1{background:color-mix(in srgb,var(--accent) 35%,var(--surface-2))}

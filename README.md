@@ -59,6 +59,12 @@ Na úvode aj na prihlásení je **Vyskúšať bez účtu**. Otvorí appku so 6 u
 - Ukážka je uložená len v prehliadači (`zalozka:ukazka`). Po prihlásení sa do účtu presunú iba knihy, ktoré si človek pridal sám. Ukážkové knihy, dekorácie a odznaky sa neprenášajú.
 - Ukážkové knihy sú v `app.js`, funkcia `demoState`.
 
+## Mesačné výzvy
+
+- Výzvy sú v `app.js` v zozname `CHALLENGES`, novú pridáš ďalším riadkom (mesiac, názov, text, odznak). Prvá je január 2027: Kniha, ktorá čaká najdlhšie.
+- Na Domove je výzva len vo svojom mesiaci. Splní sa, keď je vybraná kniha dočítaná v tom mesiaci. Odznak ostáva, kredity navyše za výzvu nie sú.
+- Vybraná kniha a odznak sú v `settings.challenges`, netreba spúšťať žiadne SQL.
+
 ## Odporučiť knihu
 V detaile knihy ťukni na **Odporučiť knihu**.
 - **Priamo v appke** (obaja máte účet): vyber niekoho z priateľov alebo napíš jeho prihlasovací e-mail. Kniha sa ukáže na úvode v časti „Odporúčania pre teba“. Appka si e-mail zapamätá, nabudúce stačí ťuknúť.
