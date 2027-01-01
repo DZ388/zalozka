@@ -319,7 +319,7 @@ dialog::backdrop{background:rgba(10,8,20,.55);backdrop-filter:blur(3px)}
 dialog[open]{animation:pop .22s ease}
 @keyframes pop{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
 @media (max-width:600px){
-  dialog.sheet,dialog.sheet.wide{width:100vw;max-width:100vw;max-height:92vh;margin:auto 0 0;border-radius:22px 22px 0 0}
+  dialog.sheet,dialog.sheet.wide,dialog.sheet.mini{width:100vw;max-width:100vw;max-height:92vh;margin:auto 0 0;border-radius:22px 22px 0 0}
   dialog[open]{animation:up .25s ease}
   @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 }
@@ -1100,6 +1100,9 @@ html.calm .flame-big.lit svg{animation:none}
 .challenge .row{align-items:center}
 .challenge .row .hint{margin:0}
 .ch-medal .medal{width:88px;height:88px}
+.ch-invite{display:grid;justify-items:center;gap:12px;text-align:center}
+.ch-invite h3,.ch-invite p{margin:0}
+.ch-invite .btn:not(.quiet){width:100%}
 .ch-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ch-list li[hidden]{display:none}
 .ch-list button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}

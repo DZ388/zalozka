@@ -62,8 +62,10 @@ Na úvode aj na prihlásení je **Vyskúšať bez účtu**. Otvorí appku so 6 u
 ## Mesačné výzvy
 
 - Výzvy sú v `app.js` v zozname `CHALLENGES`, novú pridáš ďalším riadkom (mesiac, názov, text, odznak). Prvá je január 2027: Kniha, ktorá čaká najdlhšie.
-- Na Domove je výzva len vo svojom mesiaci. Splní sa, keď je vybraná kniha dočítaná v tom mesiaci. Odznak ostáva, kredity navyše za výzvu nie sú.
-- Vybraná kniha a odznak sú v `settings.challenges`, netreba spúšťať žiadne SQL.
+- Na Domove je výzva len vo svojom mesiaci. Splní sa, keď je vybraná kniha dočítaná v tom mesiaci. Odznak ostáva.
+- Po otvorení appky sa raz za výzvu ukáže okno s pozvánkou tomu, kto ešte nemá vybranú knihu. V ukážke bez účtu a pri prvom nastavení sa neukáže.
+- Za splnenie je 150 kreditov, raz na účet, navyše k bežným kreditom za čítanie. Raz treba v Supabase spustiť `vyzvy.sql`. Kto výzvu splní skôr, dostane kredity pri ďalšom otvorení appky.
+- Novú výzvu s kreditmi treba pridať aj do zoznamu vo `vyzvy.sql` a súbor spustiť znova. Vybraná kniha a odznak sú v `settings.challenges`.
 
 ## Odporučiť knihu
 V detaile knihy ťukni na **Odporučiť knihu**.
@@ -121,6 +123,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `databaza.sql` – spoločná databáza kníh, návrhy, správkyne a úložisko obálok
 - `kredity.sql` – databáza pre kredity, cenník a kúpené dekorácie
 - `admin-kredity.sql` – testovacie kredity pre správkyňu (tlačidlá v nastaveniach)
+- `vyzvy.sql` – kredity za splnené mesačné výzvy
 - `nove-dekoracie.sql` – 10 nových dekorácií do obchodu (stačí spustiť raz)
 - `temy-dekoracie.sql` – 6 dekorácií k novým žánrovým témam (stačí spustiť raz)
 - `spustenie.sql` – zmazanie účtu, nahlasovanie, blokovanie a zálohy
