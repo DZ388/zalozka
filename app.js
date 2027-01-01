@@ -44,7 +44,7 @@ const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6
 const reduceMotion = () => document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- storage ---------- */
-const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner", DEMO_KEY = "zalozka:ukazka";
+const LS_KEY = "zalozka:v1", OWNER_KEY = "zalozka:owner", DEMO_KEY = "zalozka:ukazka", LOOK_KEY = "zalozka:vzhlad", TAB_KEY = "zalozka:okno", RESCUE_KEY = "zalozka:zachrana";
 let lsKey = LS_KEY; // ukážka bez účtu má vlastné miesto, aby sa nezmiešala s knihami účtu
 const defaults = () => ({ books: [], decor: [], settings: { genre: "neutral", name: "", goal: 12, dailyPages: 10, weekGoal: 5, joker: true, badges: {}, calm: false, mode: "auto", onboarded: false } });
 
@@ -53,8 +53,19 @@ const LocalStore = {
   async load() {
     try { const raw = localStorage.getItem(lsKey); return raw ? JSON.parse(raw) : null; } catch { return null; }
   },
-  async save(data) {
-    try { localStorage.setItem(lsKey, JSON.stringify(data)); } catch { toast("Prehliadač nedovolil uložiť dáta."); }
+  // Pri účte sa ku knihám uloží aj odtlačok spoločnej verzie (_sync), aby sa po zatvorení appky vedelo, čo ešte nie je online.
+  save(data) {
+    const cloud = store === CloudStore && !!user;
+    if (cloud) absorbOtherWindow();
+    const raw = JSON.stringify(cloud ? { ...data, _sync: { owner: user.id, at: base.at, sig: base.sig } } : data);
+    try {
+      try { localStorage.setItem(lsKey, raw); } catch (e) {
+        if (!cloud) throw e;
+        localStorage.removeItem(lsKey); // stará kópia by pri ďalšom otvorení vrátila staré hodnoty
+        localStorage.setItem(lsKey, raw);
+      }
+      if (cloud) localStorage.setItem(TAB_KEY, TAB);
+    } catch (e) { if (cloud) console.warn("Kópia v zariadení sa nezmestila", e); else toast("Prehliadač nedovolil uložiť dáta."); }
   },
 };
 
@@ -101,27 +112,78 @@ async function googleLogin() {
 const googleName = () => { const m = (user && user.user_metadata) || {}; return String(m.full_name || m.name || "").trim().split(/\s+/)[0]; }; // len predvyplnené, dá sa prepísať
 const providers = () => ((user && user.app_metadata) || {}).providers || [];
 
+/* Ukladanie do účtu. V účte je celá knižnica v jednom riadku, preto sa zapisuje, len keď tam je stále verzia,
+   z ktorej toto zariadenie vychádza (updated_at). Ak medzitým uložilo niečo iné zariadenie, zmeny sa najprv spoja (sync.js). */
+const normState = ({ _sync, ...d }) => ({ ...defaults(), ...d, settings: { ...defaults().settings, ...(d.settings || {}) } });
+let base = { at: null, sig: undefined }; // posledná verzia spoločná s účtom
 const CloudStore = {
   kind: "cloud",
   async load() {
-    const { data, error } = await sb.from("reading_data").select("data").eq("user_id", user.id).maybeSingle();
+    const { data, error } = await sb.from("reading_data").select("data, updated_at").eq("user_id", user.id).maybeSingle();
     if (error) throw error;
-    return data ? data.data : null;
+    return data ? { at: data.updated_at, data: normState(data.data || {}) } : null;
   },
-  async save(d) {
-    const { error } = await sb.from("reading_data").upsert({ user_id: user.id, data: d, updated_at: new Date().toISOString() });
-    if (error) throw error;
+  // vráti true, keď pri tom z účtu prišli zmeny z iného zariadenia
+  async save() {
+    let changed = false;
+    for (let i = 0; i < 6; i++) {
+      const snap = JSON.parse(JSON.stringify(state));
+      const row = { data: snap, updated_at: new Date(Math.max(Date.now(), base.at ? Date.parse(base.at) + 1 : 0)).toISOString() };
+      const t = sb.from("reading_data");
+      const { data, error } = await (base.at ? t.update(row).eq("user_id", user.id).eq("updated_at", base.at) : t.insert({ user_id: user.id, ...row })).select("updated_at");
+      if (error && error.code !== "23505") throw error; // 23505 = riadok už vytvorilo iné zariadenie
+      if (!error && data && data.length) { base = { at: data[0].updated_at, sig: ZSync.sig(snap) }; LocalStore.save(state); return changed; }
+      changed = (await pull()) || changed;
+    }
+    throw new Error("Účet sa stále mení z iného zariadenia");
   },
 };
+// stiahne verziu z účtu a pridá k nej, čo sa zmenilo tu
+async function pull() {
+  const r = await CloudStore.load();
+  if (!r) { base = { at: null, sig: undefined }; return false; }
+  const merged = ZSync.merge(base.sig, state, r.data);
+  base = { at: r.at, sig: ZSync.sig(r.data) };
+  const changed = !ZSync.same(merged, state);
+  if (changed) ZSync.graft(state, merged);
+  return changed;
+}
+// Prehliadač a nainštalovaná appka môžu mať spoločné úložisko: neprepísať, čo druhé okno ešte neposlalo.
+const TAB = uid();
+function absorbOtherWindow() {
+  try {
+    if (localStorage.getItem(TAB_KEY) === TAB) return;
+    const o = JSON.parse(localStorage.getItem(lsKey) || "null"), y = o && o._sync;
+    if (!y || y.owner !== user.id) return;
+    const { _sync, ...other } = o;
+    if (ZSync.same(ZSync.merge(y.sig, other, state), state)) return;
+    ZSync.graft(state, ZSync.merge(base.sig, state, ZSync.merge(y.sig, other, state)));
+  } catch (e) { console.warn(e); }
+}
 
 let store = LocalStore;
 let state = defaults();
-let saveTimer = null, unsaved = false;
-async function pushCloud() {
+let saveTimer = null, unsaved = false, syncing = null, retryIn = 0, leaving = false;
+// Naraz beží len jedno ukladanie, inak by pomalšia staršia požiadavka mohla prepísať novšiu. Vráti true, keď je všetko v účte.
+function pushCloud() {
   clearTimeout(saveTimer);
-  if (store !== CloudStore || !unsaved) return;
-  unsaved = false;
-  try { await CloudStore.save(state); } catch (e) { console.error(e); unsaved = true; toast("Nepodarilo sa uložiť online. Skúsim to znova, keď pôjde internet."); }
+  if (store !== CloudStore || !user || !ready) return Promise.resolve(false);
+  return (syncing ||= (async () => {
+    let changed = false;
+    try {
+      await null; // syncing sa musí nastaviť skôr, než ho finally vynuluje
+      while (unsaved) { unsaved = false; changed = (await CloudStore.save()) || changed; }
+      if (retryIn) toast("Zmeny sú už uložené online.");
+      retryIn = 0;
+      return true;
+    } catch (e) {
+      console.error(e); unsaved = true;
+      if (!retryIn && !leaving) toast("Nepodarilo sa uložiť online. Zmeny sú v tomto zariadení a skúsim to znova.");
+      retryIn = Math.min(60000, retryIn * 2 || 4000);
+      clearTimeout(saveTimer); saveTimer = setTimeout(pushCloud, retryIn);
+      return false;
+    } finally { syncing = null; if (changed) refreshView(); }
+  })());
 }
 function save() {
   if (!ready) return; // na prihlásení a počas načítavania nie je čo ukladať
@@ -132,9 +194,34 @@ function save() {
     saveTimer = setTimeout(pushCloud, 600);
   }
 }
+// po návrate do appky načítať, čo sa medzitým zmenilo inde
+let checkedAt = 0;
+async function catchUp() {
+  if (store !== CloudStore || !user || !ready || document.visibilityState !== "visible") return;
+  if (unsaved || syncing) { pushCloud(); return; }
+  if (Date.now() - checkedAt < 3000) return;
+  checkedAt = Date.now();
+  syncing = (async () => {
+    let changed = false;
+    try {
+      const { data, error } = await sb.from("reading_data").select("updated_at").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      if (data && data.updated_at !== base.at) { changed = await pull(); LocalStore.save(state); }
+      return true;
+    } catch (e) { console.warn("Zmeny z účtu sa nenačítali", e); return false; }
+    finally { syncing = null; if (changed) refreshView(); if (unsaved) pushCloud(); }
+  })();
+}
+// prekresliť po zmenách z iného zariadenia, ale nevymazať, čo človek práve píše
+function refreshView() {
+  applyTheme();
+  const a = document.activeElement;
+  if (!visit && !(a && a.closest("#main") && a.matches("input, textarea, select"))) render();
+}
 // nečakať, keď človek zatvára appku alebo sa vráti internet
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") pushCloud(); });
-addEventListener("online", pushCloud);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") pushCloud(); else catchUp(); });
+addEventListener("focus", catchUp);
+addEventListener("online", () => pushCloud());
 const book = (id) => state.books.find((b) => b.id === id);
 
 /* ---------- theme ---------- */
@@ -147,6 +234,8 @@ function applyTheme() {
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   $('meta[name="theme-color"]').content = bg || "#f6f3ee";
   window.ZScenes && ZScenes.build(genre);
+  // vzhľad pre ďalšie otvorenie: index.html ho použije hneď, skôr než sa načítajú knihy
+  if (ready && user && !visit && s.onboarded) try { localStorage.setItem(LOOK_KEY, JSON.stringify({ genre, mode: s.mode, calm: !!s.calm, bg })); } catch { /* plné úložisko */ }
 }
 let resizeT;
 addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => ZScenes.build(document.documentElement.dataset.genre), 400); });
@@ -618,6 +707,8 @@ function renderHome() {
       </div>
     </div>
   </section>
+
+  ${rescueHTML()}
 
   ${streakCard(st)}
 
@@ -1248,6 +1339,7 @@ function commitMove(id, zoneEl, fromZone) {
 (function bookDrag() {
   let drag = null, pending = null, swallowClick = false, raf = 0;
 
+  // knihy sa presunú až po pustení: v rade sa odsunú nabok, na inej doske sa objavia (neprelietajú cez celú poličku)
   function flip(zones, mutate) {
     const els = zones.flatMap((z) => $$(".sb", z)).filter((e) => e !== (drag && drag.el));
     const before = new Map(els.map((e) => [e, e.getBoundingClientRect()]));
@@ -1256,12 +1348,12 @@ function commitMove(id, zoneEl, fromZone) {
     els.forEach((e) => {
       const a = before.get(e), b = e.getBoundingClientRect();
       const dx = a.left - b.left, dy = a.top - b.top;
-      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+      if (Math.abs(dy) > 2) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+      else if (dx) e.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: "ease-out" });
     });
   }
 
   function start(el, x, y) {
-    freezeOrder();
     const r = el.getBoundingClientRect();
     const ghost = el.cloneNode(true);
     ghost.removeAttribute("data-open"); ghost.removeAttribute("id");
@@ -1270,7 +1362,7 @@ function commitMove(id, zoneEl, fromZone) {
     el.closest(".case").appendChild(ghost);
     el.classList.add("sb-hole");
     document.body.classList.add("dragging");
-    drag = { el, ghost, dx: x - r.left, dy: y - r.top, x, y, zone: el.parentElement };
+    drag = { el, ghost, dx: x - r.left, dy: y - r.top, w: r.width, h: r.height, x, y, zone: el.parentElement, spot: null, dirty: true };
     if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
     move(x, y);
     loop();
@@ -1282,7 +1374,8 @@ function commitMove(id, zoneEl, fromZone) {
       if (!drag) return;
       const edge = 70, y = drag.y;
       const v = y < edge ? -(edge - y) / 4 : y > innerHeight - edge ? (y - (innerHeight - edge)) / 4 : 0;
-      if (v) { scrollBy(0, v); place(drag.x, drag.y); }
+      if (v) { scrollBy(0, v); drag.dirty = true; }
+      if (drag.dirty) { drag.dirty = false; place(drag.x, drag.y); }
       raf = requestAnimationFrame(tick);
     });
   }
@@ -1290,59 +1383,95 @@ function commitMove(id, zoneEl, fromZone) {
   function move(x, y) {
     drag.x = x; drag.y = y;
     drag.ghost.style.transform = `translate(${x - drag.dx - parseFloat(drag.ghost.style.left)}px,${y - drag.dy - parseFloat(drag.ghost.style.top)}px) rotate(-3deg) scale(1.06)`;
-    place(x, y);
+    drag.dirty = true;
   }
 
   function place(x, y) {
     const hit = document.elementFromPoint(x, y);
     const overBox = !!(hit && hit.closest(".dnf-box")) && drag.el.dataset.id[0] !== "d";
     $$(".dnf-box").forEach((bx) => bx.classList.toggle("drop", overBox));
-    if (overBox) return;
-    const zone = hit && hit.closest(".books");
-    if (!zone) return;
-    const items = $$(".sb", zone).filter((e) => e !== drag.el);
-    let ref = null, after = false;
-    const row = items.filter((e) => { const r = e.getBoundingClientRect(); return y >= r.top - 40 && y <= r.bottom + 30; });
-    if (row.length) {
-      let best = Infinity;
-      row.forEach((e) => { const r = e.getBoundingClientRect(); const d = Math.abs(x - (r.left + r.width / 2)); if (d < best) { best = d; ref = e; after = x > r.left + r.width / 2; } });
-    } else if (items.length) {
-      const first = items[0].getBoundingClientRect();
-      if (y < first.top) { ref = items[0]; after = false; } else { ref = items[items.length - 1]; after = true; }
+    if (overBox) { mark(null); return; }
+    // rozhoduje stred ťahanej veci, nie prst: ten býva na jej okraji
+    const cx = x - drag.dx + drag.w / 2, cy = y - drag.dy + drag.h / 2;
+    const at = document.elementFromPoint(cx, cy), zone = (at && at.closest(".books")) || (hit && hit.closest(".books"));
+    if (zone && zone.closest(".case:not(.visit)")) mark(findSpot(zone, cx, cy));
+  }
+
+  // Miesto medzi dvoma knihami. Počas ťahania sa polička nemení, preto sa pri tej istej polohe nájde vždy to isté miesto.
+  // (offsetLeft/offsetTop nezávisia od práve bežiacich animácií)
+  function findSpot(zone, cx, cy) {
+    const items = $$(".sb", zone), z = zone.getBoundingClientRect();
+    if (!items.length) return { zone, empty: true, prev: null, right: null, next: $(".dnf-box", zone), top: 0, left: zone.clientWidth / 2 };
+    const tops = [...new Set(items.map((e) => e.offsetTop))], h = items[0].offsetHeight;
+    const far = (t) => Math.abs(cy - z.top - t - h / 2);
+    const top = tops.reduce((a, t) => (far(t) < far(a) ? t : a));
+    const row = items.filter((e) => e.offsetTop === top);
+    const i = row.findIndex((e) => cx - z.left < e.offsetLeft + e.offsetWidth / 2);
+    const right = i < 0 ? null : row[i], prev = i < 0 ? row[row.length - 1] : row[i - 1] || null;
+    return { zone, top, right, prev, left: right ? right.offsetLeft : prev.offsetLeft + prev.offsetWidth, next: right || items[items.indexOf(prev) + 1] || $(".dnf-box", zone) };
+  }
+
+  // ukáže, kam sa vec postaví: svetlá čiara a susedné knihy sa trochu rozostúpia
+  function mark(spot) {
+    const old = drag.spot;
+    if (old && spot && old.zone === spot.zone && old.next === spot.next && old.top === spot.top) return;
+    unmark();
+    drag.spot = spot;
+    if (!spot || spot.prev === drag.el || spot.right === drag.el) return; // tam už stojí
+    if (spot.prev) spot.prev.classList.add("sb-left");
+    if (spot.right) spot.right.classList.add("sb-right");
+    const line = document.createElement("span");
+    line.className = "sb-line"; line.style.left = spot.left + "px"; line.style.top = spot.top + "px";
+    spot.zone.appendChild(line);
+  }
+  function unmark() {
+    $$(".sb-line").forEach((e) => e.remove());
+    $$(".sb-left,.sb-right").forEach((e) => e.classList.remove("sb-left", "sb-right"));
+  }
+
+  // dekorácia má stáť na tej doske, kam ju človek položil, aj keď sa tam kvôli nej musí posunúť kniha
+  function keepRow(el, spot) {
+    const zone = spot.zone, next = el.nextSibling, dir = Math.sign(spot.top - el.offsetTop);
+    for (let i = 0; dir && i < 8 && Math.sign(spot.top - el.offsetTop) === dir; i++) {
+      const sib = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+      if (!sib || !sib.classList.contains("sb")) break;
+      zone.insertBefore(el, dir < 0 ? sib : sib.nextSibling);
     }
-    const target = ref ? (after ? ref.nextSibling : ref) : null;
-    if (drag.el.parentElement === zone && (target === drag.el || drag.el.nextSibling === target)) return;
-    const zones = [...new Set([drag.el.parentElement, zone])];
-    flip(zones, () => zone.insertBefore(drag.el, target));
-    zones.forEach((z) => z.classList.toggle("is-empty", !$(".sb", z)));
+    if (el.offsetTop !== spot.top) zone.insertBefore(el, next);
   }
 
   function end(cancel) {
     cancelAnimationFrame(raf);
     if (!drag) return;
-    const { el, ghost } = drag;
-    const r = el.getBoundingClientRect();
+    if (!cancel) place(drag.x, drag.y);
+    const { el, ghost, spot } = drag, id = el.dataset.id, fromZone = drag.zone.dataset.zone;
+    unmark();
     document.body.classList.remove("dragging");
     $$(".dnf-box.drop").forEach((bx) => bx.classList.remove("drop"));
-    const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
-    if (reduceMotion()) done();
-    else {
-      const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 160, easing: "ease-out" });
-      a.onfinish = done;
-    }
-    const hitBox = !cancel && el.dataset.id[0] !== "d" && document.elementFromPoint(drag.x, drag.y);
+    swallowClick = true; setTimeout(() => (swallowClick = false), 50);
+    const hitBox = !cancel && id[0] !== "d" && document.elementFromPoint(drag.x, drag.y);
     if (hitBox && hitBox.closest(".dnf-box")) {
-      const id = el.dataset.id, gr = ghost.getBoundingClientRect();
+      const gr = ghost.getBoundingClientRect();
       ghost.remove(); drag = null;
-      swallowClick = true; setTimeout(() => (swallowClick = false), 50);
       tossToBox(id, { from: gr });
       return;
     }
-    const moved = !cancel;
-    const id = el.dataset.id, zone = el.parentElement, fromZone = drag.zone.dataset.zone;
+    const moved = !cancel && spot && spot.prev !== el && spot.right !== el;
+    if (moved) flip([...new Set([drag.zone, spot.zone])], () => {
+      spot.zone.insertBefore(el, spot.next);
+      if (id[0] === "d" && !spot.empty) keepRow(el, spot);
+    });
     drag = null;
-    swallowClick = true; setTimeout(() => (swallowClick = false), 50);
-    if (moved) { commitMove(id, zone, fromZone); setTimeout(() => { if (route() === "kniznica") { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 180); }
+    const r = el.getBoundingClientRect();
+    const done = () => { ghost.remove(); el.classList.remove("sb-hole"); };
+    if (reduceMotion()) done();
+    else {
+      const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - parseFloat(ghost.style.left)}px,${r.top - parseFloat(ghost.style.top)}px)` }], { duration: 180, easing: "ease-out", fill: "forwards" });
+      a.onfinish = done;
+    }
+    if (!moved) return;
+    freezeOrder(); commitMove(id, spot.zone, fromZone);
+    setTimeout(() => { if (route() === "kniznica" && !drag) { renderLibrary(); const n = $(`.sb[data-id="${id}"]`); n && n.focus({ preventScroll: true }); } }, reduceMotion() ? 0 : 210);
   }
 
   // myš
@@ -3021,14 +3150,18 @@ function renderVisit() {
 // kniha z návštevy zblízka
 function openVisitBook(id) {
   const b = visit && visit.lib && visit.lib.books.find((x) => x.id === id); if (!b) return;
-  const d = $("#miniDlg"), p = pct(b);
+  const d = $("#miniDlg"), p = pct(b), have = findSame(b);
   d.innerHTML = `<form method="dialog" class="sheet-head"><h2>${esc(b.title)}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <div class="sheet-body visit-book">${coverHTML(b)}<div>
       <p>${esc(b.authors.join(", ") || "Neznámy autor")}</p>
       ${b.pages ? `<p class="muted">${nStran(b.pages)}</p>` : ""}
       ${b.shelf === "reading" ? `<p>${b.pages ? `Je na strane ${b.currentPage} z ${b.pages} (${p} %)` : `Je na strane ${b.currentPage}`}</p>${b.pages ? `<div class="bar" aria-hidden="true"><i style="width:${p}%"></i></div>` : ""}`
         : `${b.rating ? `<p class="visit-rate">${starsStatic(b.rating)}<br>${RATING_WORDS[b.rating]}</p>` : `<p class="muted">Zatiaľ bez hodnotenia.</p>`}${b.endDate ? `<p class="muted">Dočítaná ${fmtD(b.endDate)}</p>` : ""}`}
-    </div></div>`;
+    </div>
+    ${have ? `<p class="hint visit-want">Túto knihu už máš na poličke ${SHELVES[have.shelf]}.</p>` : `<button type="button" class="btn visit-want" id="visitWant">Chcem si prečítať</button>`}</div>`;
+  // do mojej knižnice ide len kniha samotná, nie pokrok ani hodnotenie priateľa
+  const want = $("#visitWant", d);
+  if (want) want.onclick = () => { d.close(); addBook({ title: b.title, authors: b.authors, cover: b.cover, pages: b.pages }, "want"); };
   d.showModal();
 }
 
@@ -4140,15 +4273,17 @@ async function unblockUser(who) {
 /* odhlásenie a zmazanie účtu: knihy nenechať v prehliadači ďalšiemu človeku */
 function clearLocal() {
   clearTimeout(saveTimer);
-  [LS_KEY, OWNER_KEY, REC_KEY, DEMO_KEY].forEach((k) => localStorage.removeItem(k));
+  [LS_KEY, OWNER_KEY, REC_KEY, DEMO_KEY, TAB_KEY, RESCUE_KEY, LOOK_KEY].forEach((k) => localStorage.removeItem(k));
 }
 async function logout(btn) {
   btn.disabled = true;
-  clearTimeout(saveTimer);
-  try { await CloudStore.save(state); unsaved = false; } catch (e) {
-    console.error(e); btn.disabled = false;
+  leaving = true; LocalStore.save(state); unsaved = true;
+  if (syncing) await syncing;
+  if (!(await pushCloud())) {
+    leaving = false; btn.disabled = false;
     toast("Posledné zmeny sa nepodarilo uložiť. Skontroluj internet a odhlás sa znova."); return;
   }
+  ready = false;
   clearLocal();
   await sb.auth.signOut({ scope: "local" });
   location.reload();
@@ -4418,6 +4553,7 @@ let looseNote = ""; // knihy zapísané v prehliadači ešte bez účtu
 const G_FAIL = "Prihlásenie cez Google sa nepodarilo. Skús to znova.";
 addEventListener("pageshow", (e) => { const b = $("#gBtn"); if (e.persisted && b) b.disabled = false; }); // späť z Google
 function renderAuth(mode = "welcome", note = "") {
+  localStorage.removeItem(LOOK_KEY); document.body.classList.remove("cloud");
   document.body.classList.add("bare");
   if (mode === "welcome") {
     $("#main").innerHTML = `
@@ -4556,6 +4692,7 @@ document.addEventListener("click", async (e) => {
   else if (ds.deco) openDeco(ds.deco);
   else if (ds.buy) buyItem(ds.buy, t);
   else if (ds.place) { const x = decorById(ds.place); if (x) { x.zone = "reading"; x.pos = 1e9; save(); paintShop(); if (route() === "kniznica") renderLibrary(); toast(`${DECOR[x.item].n} stojí na polici ${SHELVES.reading}.`); } }
+  else if (ds.act === "rescue" || ds.act === "rescueno") endRescue(ds.act === "rescue");
   else if (ds.act === "goal") { openSettings(); setTimeout(() => $("#goalIn").focus(), 50); }
   else if (ds.genre && t.closest("#onb")) { state.settings.genre = ds.genre; applyTheme(); $$("#onb .theme-card").forEach((c) => c.setAttribute("aria-pressed", String(c === t))); }
 });
@@ -4583,6 +4720,44 @@ async function logVisit() {
   } catch (e) { /* counting must never break the app */ }
 }
 
+// má kópia v zariadení zmeny, ktoré sa nestihli poslať do účtu?
+function pendingIn(local) {
+  if (!local || !local._sync) return false;
+  const { _sync, ...d } = local;
+  return JSON.stringify(ZSync.sig(d)) !== JSON.stringify(_sync.sig);
+}
+/* Kópia zo staršej verzie appky, v ktorej sú knihy alebo pokrok, čo v účte chýbajú. O doplnení rozhodne človek na Domove. */
+let rescueCopy = null;
+function keepRescue(local) {
+  try { const k = JSON.parse(localStorage.getItem(RESCUE_KEY) || "null"); if (k && k.owner === user.id) rescueCopy = k; } catch { /* poškodená kópia */ }
+  if (!local || local._sync || !Array.isArray(local.books)) return;
+  const ids = new Set(ZSync.rescue(local, state).list.map((x) => x.id));
+  if (!ids.size) return;
+  rescueCopy = { owner: user.id, books: local.books.filter((b) => b && ids.has(b.id)), settings: { cases: (local.settings || {}).cases } };
+  try { localStorage.setItem(RESCUE_KEY, JSON.stringify(rescueCopy)); } catch (e) { console.warn(e); } // ostane aspoň do zatvorenia
+}
+function rescueHTML() {
+  if (!rescueCopy || store !== CloudStore) return "";
+  const { list } = ZSync.rescue(rescueCopy, state);
+  if (!list.length) return "";
+  const names = (l) => l.slice(0, 6).map((x) => `„${esc(x.title)}“`).join(", ") + (l.length > 6 ? ` a ďalšie (${l.length - 6})` : "");
+  const miss = list.filter((x) => x.missing), more = list.filter((x) => !x.missing);
+  return `<section class="section card" aria-labelledby="h-rescue" id="rescue">
+    <h2 id="h-rescue">V tomto zariadení sú zmeny, ktoré v účte chýbajú</h2>
+    ${miss.length ? `<p><b>Chýbajúce knihy:</b> ${names(miss)}</p>` : ""}
+    ${more.length ? `<p><b>Ďalší pokrok alebo poznámky:</b> ${names(more)}</p>` : ""}
+    <p class="muted">Doplnením sa nič nezmaže. Ak je tu kniha, ktorú už na poličke nechceš, po doplnení ju môžeš odstrániť.</p>
+    <div class="row"><button type="button" class="btn" data-act="rescue">Doplniť do účtu</button><button type="button" class="btn ghost" data-act="rescueno">Nechať tak</button></div>
+  </section>`;
+}
+function endRescue(add) {
+  const copy = rescueCopy, prev = JSON.parse(JSON.stringify(state));
+  const back = () => { rescueCopy = copy; try { localStorage.setItem(RESCUE_KEY, JSON.stringify(copy)); } catch { /* plné úložisko */ } if (add) { ZSync.graft(state, prev); save(); } render(); };
+  if (add) { ZSync.graft(state, ZSync.rescue(copy, state).data); save(); }
+  rescueCopy = null; localStorage.removeItem(RESCUE_KEY); render();
+  toast(add ? "Zmeny sú doplnené." : "Dobre, nič sa nemení.", { label: "Späť", fn: back });
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   readRecFromUrl();
@@ -4602,18 +4777,21 @@ async function boot() {
     sb.auth.onAuthStateChange((ev, session) => {
       const had = !!user; user = session && session.user;
       if (ev === "PASSWORD_RECOVERY") { setNewPassword(); return; }
-      if (!had && user) startCloud(local);
+      // odhlásené inde alebo vypršalo: bez účtu sa nedá ukladať, preto hneď ukázať prihlásenie (zmeny ostávajú v zariadení)
+      if (ev === "SIGNED_OUT" && had && ready && !leaving) { ready = false; location.reload(); return; }
+      if (!had && user) startCloud();
     });
     logVisit();
     if (!user) {
       applyTheme();
       const loose = (localStorage.getItem(OWNER_KEY) ? 0 : ((local && local.books) || []).length) + ((demoData() || {}).books || []).filter((b) => b && !b.demo).length;
       if (loose) looseNote = `V tomto prehliadači ${plural(loose, "je", "sú", "je")} ${nKnih(loose)} bez účtu. Po prihlásení ${plural(loose, "sa presunie", "sa presunú", "sa presunie")} do tvojho účtu.`;
+      else if (pendingIn(local)) looseNote = "V tomto zariadení sú zmeny, ktoré ešte nie sú v účte. Uložia sa po prihlásení.";
       let running = false; try { running = !!sessionStorage.getItem(DEMO_TAB); } catch { /* nič */ }
       if (running && !googleBack) { startDemo(); return; }
       renderAuth(gNote ? "login" : "welcome", gNote); return;
     }
-    return startCloud(local);
+    return startCloud();
   }
   // prihlasovanie je nastavené, ale nespustilo sa: nenechať nikoho potichu bez účtu
   if (CFG.supabaseUrl) throw new Error("Prihlasovanie sa nenačítalo");
@@ -4654,10 +4832,11 @@ function askConsent() {
   });
 }
 let cloudStarted = false;
-async function startCloud(local) {
+async function startCloud() {
   if (cloudStarted) return; cloudStarted = true;
   endDemo();
   store = CloudStore;
+  let local = await LocalStore.load();
   // knihy v tomto prehliadači patria inému účtu: neprenášať ich do tohto
   const owner = localStorage.getItem(OWNER_KEY);
   if (owner && owner !== user.id) local = null;
@@ -4665,7 +4844,8 @@ async function startCloud(local) {
   const own = ((tried && tried.books) || []).filter((b) => b && b.title && !b.demo).map(({ caseId, ...b }) => b);
   $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
   try {
-    let remote = await CloudStore.load();
+    const row = await CloudStore.load();
+    let remote = row && row.data, created = false;
     if (!remote) {
       if (!(user.user_metadata || {}).terms_at && !(await askConsent())) {
         store = LocalStore; user = null; cloudStarted = false;
@@ -4674,17 +4854,24 @@ async function startCloud(local) {
       $("#main").innerHTML = '<p class="loading">Otváram knižnicu…</p>';
       remote = local && local.books && local.books.length ? local : defaults();
       if (tried && remote !== local) { const { genre, mode, calm } = tried.settings || {}; remote.settings = { ...remote.settings, genre: GENRES[genre] ? genre : "neutral", mode: mode || "auto", calm: !!calm }; }
-      await CloudStore.save(remote);
+      state = normState(remote); base = { at: null, sig: undefined }; created = true;
+      await CloudStore.save();
       if (local && local.books && local.books.length) toast("Knihy z tohto prehliadača sú už v tvojom účte.");
+    } else {
+      state = remote; base = { at: row.at, sig: ZSync.sig(remote) };
+      // zmeny, ktoré sa pred zatvorením appky nestihli poslať
+      if (local && local._sync && local._sync.owner === user.id) {
+        const { _sync, ...mine } = local;
+        state = normState(JSON.parse(JSON.stringify(ZSync.merge(_sync.sig, mine, remote))));
+        unsaved = !ZSync.same(state, remote);
+      } else if (owner) keepRescue(local);
     }
-    state = { ...defaults(), ...remote, settings: { ...defaults().settings, ...(remote.settings || {}) } };
+    if (!rescueCopy) keepRescue(null);
     // knihy zapísané v tomto prehliadači ešte bez účtu pridať k tým, ktoré v účte už sú
-    const loose = owner || remote === local ? [] : ((local && local.books) || []).filter((b) => b && b.title);
+    const loose = owner || created ? [] : ((local && local.books) || []).filter((b) => b && b.title);
     const extra = [...loose, ...own.filter((b) => !loose.some((x) => x.title.toLowerCase() === b.title.toLowerCase()))].filter((b) => !findSame(b));
     if (extra.length) {
-      const all = { ...state, books: [...extra, ...state.books] };
-      await CloudStore.save(all);
-      state = all;
+      state.books = [...extra, ...state.books]; unsaved = true;
       toast("Knihy z tohto prehliadača sú už v tvojom účte.");
     }
   } catch (e) {
@@ -4696,10 +4883,12 @@ async function startCloud(local) {
     $("#retryLoad").onclick = () => location.reload();
     return;
   }
-  localStorage.removeItem(DEMO_KEY);
+  // odteraz je v zariadení kópia aj s tým, čo ešte nie je online
+  LocalStore.save(state);
   try { localStorage.setItem(OWNER_KEY, user.id); } catch { /* plné úložisko */ }
   document.body.classList.add("cloud");
   ready = true;
+  pushCloud().then((ok) => { if (ok) localStorage.removeItem(DEMO_KEY); }); // z ukážky až potom, keď sú jej knihy naozaj v účte
   applyTheme(); render();
   loadInbox(true);
   loadFriends(true).then(() => { syncProfile(); loadChats(true); });

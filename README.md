@@ -105,7 +105,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - **Zmazanie účtu:** Nastavenia → Účet → Zmazať účet. Potvrdzuje sa heslom (pri účte cez Google slovom ZMAZAŤ) a zmaže všetko vrátane správ a záloh. Schválené knihy v spoločnej databáze ostanú bez väzby na účet.
 - **Nahlasovanie:** v chate, pri odkazoch v knižnici a pri odporúčaniach. Správkyňa vidí nahlásený text v **Nastavenia → Správa appky → Nahlásenia** a rozhodne, či ostane, zmaže sa, alebo sa autorke pozastaví písanie.
 - **Blokovanie:** zablokovaná sa odoberie z priateliek a jej ďalšie žiadosti a odporúčania sa potichu zahodia.
-- **Nočné zálohy:** databáza si odkladá zmenené knižnice (posledné 2 verzie a jednu z každého týždňa, najviac 3 týždne). Každá si staršiu verziu vráti v **Nastavenia → Záloha**.
+- **Nočné zálohy:** databáza si odkladá zmenené knižnice (14 posledných verzií a jednu z každého týždňa, najviac 3 týždne; ak spustenie.sql bežal pred januárom 2027, treba raz spustiť aj ukladanie.sql). Každá si staršiu verziu vráti v **Nastavenia → Záloha**.
 - **Kópia mimo Supabase:** správkyňa si ju raz za týždeň stiahne v **Správa appky → Zálohy**, appka to pripomenie v Nastaveniach. Súbor obsahuje osobné údaje, **nikdy ho nenahrávaj do tohto repozitára**. Súkromné správy v ňom nie sú. Obrázky schválených obálok sa nezálohujú.
 - **Keď sa stratí celý projekt:** v novom projekte spusti všetky SQL súbory, zapíš sa medzi správkyne, nechaj ostatné znova sa zaregistrovať tým istým e-mailom a v Zálohách daj **Obnoviť zo súboru**. Dá sa to opakovať, existujúce knihy sa neprepíšu.
 - Zásady a pravidlá sú na stránke `sukromie.html`. Keď pribudne nová služba alebo sa začnú ukladať nové údaje, treba ich tam dopísať.
@@ -138,6 +138,7 @@ Za čítanie dostávaš kredity a v Knižnici za ne kupuješ dekorácie (rastlin
 - `styles.css` – vzhľad a témy
 - `scenes.js` – animácie (draky, ruže, lupa, netopiere) a oslavy po dočítaní
 - `app.js` – logika appky
+- `sync.js` – spájanie zmien z viacerých zariadení pri ukladaní do účtu
 - `config.js` – nastavenie prihlasovania
 - `vendor/` – cudzie knižnice uložené priamo v appke: supabase-js 2.119.2 (prihlasovanie, MIT) a ZXing 0.21.3 (skenovanie ISBN, Apache 2.0)
 - `supabase.sql` – databáza pre prihlasovanie
