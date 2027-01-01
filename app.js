@@ -219,7 +219,8 @@ function google(q, lang, signal) {
     .catch((e) => { if (e.name === "AbortError") throw e; googleDown = true; return []; });
 }
 const softOL = (p) => p.catch((e) => { if (e.name === "AbortError") throw e; return []; });
-const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const FOLD_EXTRA = { "ø": "o", "ł": "l", "đ": "d", "ð": "d", "ß": "s", "æ": "a", "œ": "o" }; // písmená, ktoré sa nedajú rozložiť na základ + znamienko
+const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[øłđðßæœ]/g, (c) => FOLD_EXTRA[c]);
 // slová z hľadania; porovnávame len ich začiatok, aby „vlaku“ našlo aj „vlak“
 const queryWords = (q) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.slice(0, Math.max(3, Math.min(5, w.length - 1))));
 const matchShare = (words, b) => { if (!words.length) return 1; const hay = fold([b.title, b.orig || "", ...(b.authors || [])].join(" ")); return words.filter((w) => hay.includes(w)).length / words.length; };
