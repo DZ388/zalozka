@@ -6,7 +6,7 @@
 -- nový druh záznamu v histórii kreditov: 'admin'
 alter table public.credit_ledger drop constraint if exists credit_ledger_kind_check;
 alter table public.credit_ledger add constraint credit_ledger_kind_check
-  check (kind in ('pages', 'finish', 'streak', 'starter', 'buy', 'admin'));
+  check (kind in ('pages', 'finish', 'streak', 'starter', 'buy', 'admin', 'challenge'));
 
 -- Pripíše (kladné číslo) alebo uberie (záporné číslo) kredity prihlásenej správkyni.
 create or replace function public.admin_grant_credits(p_amount int) returns jsonb

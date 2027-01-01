@@ -37,7 +37,7 @@ create table if not exists public.credit_ledger (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   day date not null,
-  kind text not null check (kind in ('pages', 'finish', 'streak', 'starter', 'buy')),
+  kind text not null check (kind in ('pages', 'finish', 'streak', 'starter', 'buy', 'admin', 'challenge')),
   amount int not null,
   ref text,
   created_at timestamptz not null default now()
