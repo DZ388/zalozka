@@ -222,7 +222,7 @@ const softOL = (p) => p.catch((e) => { if (e.name === "AbortError") throw e; ret
 const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 // slová z hľadania; porovnávame len ich začiatok, aby „vlaku“ našlo aj „vlak“
 const queryWords = (q) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.slice(0, Math.max(3, Math.min(5, w.length - 1))));
-const matchShare = (words, b) => { if (!words.length) return 1; const hay = fold(b.title + " " + (b.authors || []).join(" ")); return words.filter((w) => hay.includes(w)).length / words.length; };
+const matchShare = (words, b) => { if (!words.length) return 1; const hay = fold([b.title, b.orig || "", ...(b.authors || [])].join(" ")); return words.filter((w) => hay.includes(w)).length / words.length; };
 // knihovny.cz býva pomalší: po 7 s ho vzdáme a ukážeme, čo prišlo z ostatných zdrojov
 function knihovny(q, type, lang, signal) {
   const ctl = new AbortController(), stop = () => ctl.abort();
@@ -242,7 +242,7 @@ function knihovny(q, type, lang, signal) {
 // Spoločná databáza: knihy, ktoré schválila administrátorka (len po prihlásení)
 function fromCatalog(r) {
   const isbn = r.isbn || "", lang = r.lang || "";
-  return { src: "zalozka", key: "z:" + r.id, catId: r.id, extKeys: r.ext_keys || [], title: r.title, authors: r.authors || [],
+  return { src: "zalozka", key: "z:" + r.id, catId: r.id, extKeys: r.ext_keys || [], title: r.title, orig: r.orig_title || "", authors: r.authors || [],
     cover: r.cover_url || (lang === "sk" || lang === "cs" ? czCover(isbn) : ""), pages: r.pages || 0, year: r.year || "", isbn, categories: [], lang };
 }
 function catalog(q, signal) {
@@ -289,16 +289,17 @@ async function searchBooks(q, signal) {
   // potom slová rozdelené medzi názov a autora; v rámci toho slovenské, české, ostatné a knihy s obálkou skôr
   const flat = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
   const qf = flat(q);
-  const fit = (b) => {
-    if (isbn) return 0;
-    const t = flat(b.title), main = flat(String(b.title).split(/:\s/)[0]), au = (b.authors || []).map(flat);
+  const fitTitle = (b, title) => {
+    const t = flat(title), main = flat(String(title).split(/:\s/)[0]), au = (b.authors || []).map(flat);
     if (t === qf) return 0;
     if (main === qf || au.includes(qf)) return 0.3;
     if (main.startsWith(qf + " ") || t.startsWith(qf + " ")) return 1;
-    if (matchShare(words, { title: b.title, authors: [] }) === 1) return 2;
+    if (matchShare(words, { title, authors: [] }) === 1) return 2;
     if (b.m === 1) return 3;
     return 10;
   };
+  // slovenské vydanie nájdeme aj podľa pôvodného (anglického) názvu, ak ho spoločná databáza pozná
+  const fit = (b) => isbn ? 0 : Math.min(fitTitle(b, b.title), b.orig ? fitTitle(b, b.orig) : 10);
   const rank = (b) => b.fit * 3 + (b.lang === "sk" ? 0 : b.lang === "cs" ? 1 : 2) + (b.cover ? 0 : .5) - (b.src === "zalozka" ? 2.5 : 0);
   out.forEach((b) => { b.m = matchShare(words, b); b.fit = fit(b); });
   const minShare = out.some((b) => b.m === 1) ? 0.5 : 0.01;
@@ -2228,7 +2229,7 @@ function resultHTML(r, i) {
   const owned = state.books.find((b) => sameBook(b, r));
   return `<div class="result">
     ${coverHTML(r)}
-    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${r.src === "zalozka" ? `<span class="lang lang-z" title="Overené v spoločnej databáze Mojej poličky">Overená</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}</p></div>
+    <div><h3>${r.lang && LANG[r.lang] ? `<span class="lang lang-${esc(r.lang)}">${LANG[r.lang]}</span> ` : ""}${r.src === "zalozka" ? `<span class="lang lang-z" title="Overené v spoločnej databáze Mojej poličky">Overená</span> ` : ""}${esc(r.title)}</h3><p>${esc(r.authors.join(", ") || "Neznámy autor")}${r.year ? " · " + esc(r.year) : ""}${r.pages ? " · " + nStran(r.pages) : ""}${r.orig ? `<br><small>Pôvodný názov: ${esc(r.orig)}</small>` : ""}</p></div>
     <div class="acts">${owned ? `<button class="btn ghost small" data-open="${owned.id}">Už ju máš · otvoriť</button>` :
       `<button class="btn ghost small" data-pick="${i}" data-shelf="want">Chcem čítať</button><button class="btn ghost small" data-pick="${i}" data-shelf="read">Už prečítaná</button><button class="btn small" data-pick="${i}" data-shelf="reading">Začínam čítať</button>`}</div>
   </div>`;
