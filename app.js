@@ -3150,14 +3150,18 @@ function renderVisit() {
 // kniha z návštevy zblízka
 function openVisitBook(id) {
   const b = visit && visit.lib && visit.lib.books.find((x) => x.id === id); if (!b) return;
-  const d = $("#miniDlg"), p = pct(b);
+  const d = $("#miniDlg"), p = pct(b), have = findSame(b);
   d.innerHTML = `<form method="dialog" class="sheet-head"><h2>${esc(b.title)}</h2><button class="icon-btn" value="close" aria-label="Zavrieť">✕</button></form>
     <div class="sheet-body visit-book">${coverHTML(b)}<div>
       <p>${esc(b.authors.join(", ") || "Neznámy autor")}</p>
       ${b.pages ? `<p class="muted">${nStran(b.pages)}</p>` : ""}
       ${b.shelf === "reading" ? `<p>${b.pages ? `Je na strane ${b.currentPage} z ${b.pages} (${p} %)` : `Je na strane ${b.currentPage}`}</p>${b.pages ? `<div class="bar" aria-hidden="true"><i style="width:${p}%"></i></div>` : ""}`
         : `${b.rating ? `<p class="visit-rate">${starsStatic(b.rating)}<br>${RATING_WORDS[b.rating]}</p>` : `<p class="muted">Zatiaľ bez hodnotenia.</p>`}${b.endDate ? `<p class="muted">Dočítaná ${fmtD(b.endDate)}</p>` : ""}`}
-    </div></div>`;
+    </div>
+    ${have ? `<p class="hint visit-want">Túto knihu už máš na poličke ${SHELVES[have.shelf]}.</p>` : `<button type="button" class="btn visit-want" id="visitWant">Chcem si prečítať</button>`}</div>`;
+  // do mojej knižnice ide len kniha samotná, nie pokrok ani hodnotenie priateľa
+  const want = $("#visitWant", d);
+  if (want) want.onclick = () => { d.close(); addBook({ title: b.title, authors: b.authors, cover: b.cover, pages: b.pages }, "want"); };
   d.showModal();
 }
 
